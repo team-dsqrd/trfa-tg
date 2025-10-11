@@ -20,23 +20,29 @@ from bot.database.supabase_client import supabase_client
 logger = structlog.get_logger()
 
 # Determine if using Supabase or local PostgreSQL
-USE_SUPABASE = settings.supabase_url and "supabase" in settings.database_url
+USE_SUPABASE = settings.supabase_url and settings.database_url and "supabase" in settings.database_url
 
 # Create async engine (works with both Supabase and local PostgreSQL)
-engine = create_async_engine(
-    settings.database_url.replace("postgresql://", "postgresql+asyncpg://"),
-    pool_size=settings.database_pool_size,
-    max_overflow=settings.database_max_overflow,
-    pool_pre_ping=True,
-    echo=settings.debug,
-)
+if settings.database_url:
+    engine = create_async_engine(
+        settings.database_url.replace("postgresql://", "postgresql+asyncpg://"),
+        pool_size=settings.database_pool_size,
+        max_overflow=settings.database_max_overflow,
+        pool_pre_ping=True,
+        echo=settings.debug,
+    )
+else:
+    engine = None
 
 # Create async session factory
-AsyncSessionLocal = sessionmaker(
-    engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-)
+if engine:
+    AsyncSessionLocal = sessionmaker(
+        engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+else:
+    AsyncSessionLocal = None
 
 
 async def init_database():
