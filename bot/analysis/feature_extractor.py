@@ -3,7 +3,6 @@ Facial feature extraction for text-based analysis.
 Extracts measurable facial features and converts them to descriptive text.
 """
 
-import cv2
 import numpy as np
 import mediapipe as mp
 from typing import Dict, List, Tuple, Optional
@@ -35,14 +34,14 @@ class FacialFeatureExtractor:
         Extract facial features and convert to text descriptions.
 
         Args:
-            image: OpenCV image array
+            image: RGB numpy array
 
         Returns:
             Dictionary of feature descriptions
         """
         try:
-            # Convert to RGB for MediaPipe
-            rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            # Image is already in RGB format
+            rgb_image = image
             height, width = image.shape[:2]
 
             # Get face mesh landmarks

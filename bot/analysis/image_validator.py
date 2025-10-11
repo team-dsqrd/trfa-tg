@@ -4,9 +4,9 @@ Image validation module for facial detection and quality checks.
 
 import io
 from typing import Tuple, Optional, Dict
-import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter, ImageStat
+import mediapipe as mp
 import structlog
 
 from bot.config import settings
@@ -17,15 +17,14 @@ logger = structlog.get_logger()
 
 class ImageValidator:
     """Validates images for facial analysis."""
-    
+
     def __init__(self):
-        """Initialize the image validator with face detection models."""
-        # Load face detection classifier
-        self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
-        )
-        self.profile_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_profileface.xml'
+        """Initialize the image validator with MediaPipe face detection."""
+        # Initialize MediaPipe face detection
+        self.mp_face_detection = mp.solutions.face_detection
+        self.face_detection = self.mp_face_detection.FaceDetection(
+            model_selection=1,  # Full range model
+            min_detection_confidence=0.5
         )
         
     async def validate_image(
@@ -121,34 +120,27 @@ class ImageValidator:
     
     def _load_image(self, image_bytes: bytes) -> Optional[np.ndarray]:
         """
-        Load image from bytes into OpenCV format.
-        
+        Load image from bytes into RGB numpy array format for MediaPipe.
+
         Args:
             image_bytes: Raw image bytes
-            
+
         Returns:
-            OpenCV image array or None if failed
+            RGB numpy array or None if failed
         """
         try:
-            # Convert bytes to numpy array
-            nparr = np.frombuffer(image_bytes, np.uint8)
-            
-            # Decode image
-            image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-            
-            if image is None:
-                # Try with PIL as fallback
-                pil_image = Image.open(io.BytesIO(image_bytes))
-                
-                # Convert to RGB if necessary
-                if pil_image.mode != 'RGB':
-                    pil_image = pil_image.convert('RGB')
-                
-                # Convert to OpenCV format
-                image = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
-            
+            # Load with PIL
+            pil_image = Image.open(io.BytesIO(image_bytes))
+
+            # Convert to RGB if necessary
+            if pil_image.mode != 'RGB':
+                pil_image = pil_image.convert('RGB')
+
+            # Convert to numpy array (RGB format for MediaPipe)
+            image = np.array(pil_image)
+
             return image
-            
+
         except Exception as e:
             logger.error("Failed to load image", error=str(e))
             return None
@@ -156,15 +148,15 @@ class ImageValidator:
     def _check_image_quality(self, image: np.ndarray) -> Dict[str, any]:
         """
         Check if image quality is sufficient for analysis.
-        
+
         Args:
-            image: OpenCV image array
-            
+            image: RGB numpy array
+
         Returns:
             Quality check result
         """
         height, width = image.shape[:2]
-        
+
         # Minimum resolution check
         min_dimension = 200
         if width < min_dimension or height < min_dimension:
@@ -173,39 +165,48 @@ class ImageValidator:
                 "score": 0,
                 "message": f"Image resolution too low ({width}x{height}). Minimum {min_dimension}px required."
             }
-        
-        # Check if image is too blurry using Laplacian variance
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        laplacian_var = cv2.Laplacian(gray, cv2.CV_64F).var()
-        
+
+        # Convert to PIL for quality checks
+        pil_image = Image.fromarray(image)
+
+        # Convert to grayscale for analysis
+        gray_image = pil_image.convert('L')
+        gray_array = np.array(gray_image)
+
+        # Check if image is too blurry using variance of Laplacian
+        # Using numpy-based Laplacian instead of OpenCV
+        kernel = np.array([[0, -1, 0], [-1, 4, -1], [0, -1, 0]])
+        laplacian = np.abs(np.convolve(gray_array.flatten(), kernel.flatten(), mode='same'))
+        laplacian_var = np.var(laplacian)
+
         # Threshold for blur detection
-        blur_threshold = 100
+        blur_threshold = 50  # Adjusted for numpy-based calculation
         if laplacian_var < blur_threshold:
             return {
                 "sufficient": False,
                 "score": laplacian_var,
                 "message": "Image is too blurry. Please upload a clearer photo."
             }
-        
+
         # Check brightness
-        mean_brightness = np.mean(gray)
+        mean_brightness = np.mean(gray_array)
         if mean_brightness < 40:
             return {
                 "sufficient": False,
                 "score": mean_brightness,
                 "message": "Image is too dark. Please upload a photo with better lighting."
             }
-        
+
         if mean_brightness > 220:
             return {
                 "sufficient": False,
                 "score": mean_brightness,
                 "message": "Image is overexposed. Please upload a photo with better lighting."
             }
-        
+
         # Calculate overall quality score
-        quality_score = min(100, (laplacian_var / 5))  # Normalize to 0-100
-        
+        quality_score = min(100, (laplacian_var / 2))  # Normalize to 0-100
+
         return {
             "sufficient": True,
             "score": quality_score,
@@ -214,35 +215,44 @@ class ImageValidator:
     
     def _detect_faces(self, image: np.ndarray) -> list:
         """
-        Detect faces in the image.
-        
+        Detect faces in the image using MediaPipe.
+
         Args:
-            image: OpenCV image array
-            
+            image: RGB numpy array
+
         Returns:
-            List of face rectangles (x, y, w, h)
+            List of face bounding boxes (x, y, w, h)
         """
-        # Convert to grayscale
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        
-        # Detect frontal faces
-        faces = self.face_cascade.detectMultiScale(
-            gray,
-            scaleFactor=1.1,
-            minNeighbors=5,
-            minSize=(50, 50)
-        )
-        
-        # If no frontal faces, try profile faces
-        if len(faces) == 0:
-            faces = self.profile_cascade.detectMultiScale(
-                gray,
-                scaleFactor=1.1,
-                minNeighbors=5,
-                minSize=(50, 50)
-            )
-        
-        return faces.tolist() if len(faces) > 0 else []
+        try:
+            # MediaPipe expects RGB format
+            results = self.face_detection.process(image)
+
+            faces = []
+            if results.detections:
+                height, width = image.shape[:2]
+
+                for detection in results.detections:
+                    bbox = detection.location_data.relative_bounding_box
+
+                    # Convert normalized coordinates to pixel coordinates
+                    x = int(bbox.xmin * width)
+                    y = int(bbox.ymin * height)
+                    w = int(bbox.width * width)
+                    h = int(bbox.height * height)
+
+                    # Ensure coordinates are within image bounds
+                    x = max(0, x)
+                    y = max(0, y)
+                    w = min(w, width - x)
+                    h = min(h, height - y)
+
+                    faces.append([x, y, w, h])
+
+            return faces
+
+        except Exception as e:
+            logger.error("Face detection failed", error=str(e))
+            return []
     
     def _extract_face_region(
         self,
@@ -251,28 +261,28 @@ class ImageValidator:
     ) -> Dict[str, int]:
         """
         Extract face region with some padding.
-        
+
         Args:
-            image: OpenCV image array
+            image: RGB numpy array
             face_rect: Face rectangle (x, y, w, h)
-            
+
         Returns:
             Face region coordinates
         """
         x, y, w, h = face_rect
         height, width = image.shape[:2]
-        
+
         # Add 20% padding around face
         padding = 0.2
         x_pad = int(w * padding)
         y_pad = int(h * padding)
-        
+
         # Calculate padded coordinates
         x1 = max(0, x - x_pad)
         y1 = max(0, y - y_pad)
         x2 = min(width, x + w + x_pad)
         y2 = min(height, y + h + y_pad)
-        
+
         return {
             "x1": x1,
             "y1": y1,

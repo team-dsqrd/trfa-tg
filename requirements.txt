@@ -4,7 +4,6 @@ openai==1.10.0
 python-dotenv==1.0.0
 
 # Image processing
-opencv-python-headless==4.9.0.80  # Use headless version for Heroku compatibility
 Pillow==10.2.0
 numpy==1.26.3
 mediapipe==0.10.9  # Face detection and analysis

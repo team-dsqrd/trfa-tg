@@ -4,16 +4,17 @@ ChatGPT integration for facial analysis using GPT-4o with enhanced error handlin
 
 import json
 import time
+import io
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 import structlog
 from openai import AsyncOpenAI, RateLimitError, APIError, APIConnectionError, APITimeoutError
+from PIL import Image
 
 from bot.config import settings
 from bot.analysis.prompts import load_system_prompt
 from bot.utils.retry_handler import retry_with_backoff, openai_circuit_breaker
 from bot.analysis.feature_extractor import facial_feature_extractor
-import cv2
 import numpy as np
 
 
@@ -79,11 +80,17 @@ class GPTAnalyzer:
                 model=self.model
             )
 
-            # Convert image bytes to OpenCV format
-            nparr = np.frombuffer(image_bytes, np.uint8)
-            image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            # Convert image bytes to RGB numpy array for feature extraction
+            pil_image = Image.open(io.BytesIO(image_bytes))
 
-            if image is None:
+            # Convert to RGB if necessary
+            if pil_image.mode != 'RGB':
+                pil_image = pil_image.convert('RGB')
+
+            # Convert to numpy array (RGB format)
+            image = np.array(pil_image)
+
+            if image is None or image.size == 0:
                 raise ValueError("Failed to decode image")
 
             # Extract facial features as text

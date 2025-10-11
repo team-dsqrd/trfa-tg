@@ -9,9 +9,9 @@ from typing import Dict, Any
 from telegram import Update
 from telegram.ext import ContextTypes
 import structlog
-import cv2
 import numpy as np
 from PIL import Image
+import mediapipe as mp
 import io
 
 from bot.config import settings
@@ -290,25 +290,20 @@ async def test_face_detection() -> Dict[str, Any]:
     """Test face detection capability."""
     result = {
         'status': 'passed',
-        'opencv_version': cv2.__version__,
+        'mediapipe_version': mp.__version__,
         'errors': []
     }
 
     try:
-        # Check if cascade classifiers are loaded
-        if image_validator.face_cascade.empty():
+        # Check if MediaPipe face detection is initialized
+        if not hasattr(image_validator, 'face_detection') or image_validator.face_detection is None:
             result['status'] = 'failed'
-            result['errors'].append("Face cascade classifier not loaded")
+            result['errors'].append("MediaPipe face detection not initialized")
         else:
-            result['face_cascade'] = 'loaded'
-
-        if image_validator.profile_cascade.empty():
-            result['profile_cascade'] = 'not loaded (optional)'
-        else:
-            result['profile_cascade'] = 'loaded'
+            result['face_detection'] = 'initialized'
 
         # Test with a simple generated image
-        # Create a blank test image
+        # Create a blank test image (RGB format)
         test_image = np.ones((100, 100, 3), dtype=np.uint8) * 255
         faces = image_validator._detect_faces(test_image)
         result['test_detection'] = f"Detected {len(faces)} faces in test image"

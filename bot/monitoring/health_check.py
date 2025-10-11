@@ -192,17 +192,18 @@ class HealthChecker:
         """Check face detection capability."""
         try:
             from bot.analysis.image_validator import image_validator
-            import cv2
+            import mediapipe as mp
 
-            if image_validator.face_cascade.empty():
+            # Check if MediaPipe face detection is properly initialized
+            if not hasattr(image_validator, 'face_detection') or image_validator.face_detection is None:
                 return {
                     'status': 'unhealthy',
-                    'error': 'Face cascade not loaded',
+                    'error': 'MediaPipe face detection not loaded',
                 }
 
             return {
                 'status': 'healthy',
-                'opencv_version': cv2.__version__,
+                'mediapipe_version': mp.__version__,
             }
         except Exception as e:
             return {
