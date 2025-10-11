@@ -12,8 +12,8 @@ numpy==1.26.3
 SQLAlchemy==2.0.25
 asyncpg==0.29.0
 alembic==1.13.1
-supabase==2.2.0
-postgrest==0.13.0
+supabase==2.1.0
+postgrest==0.12.1
 dj-database-url==2.1.0  # For parsing Heroku DATABASE_URL
 
 # Caching and rate limiting
@@ -23,7 +23,7 @@ hiredis==2.3.2
 # Web server for webhooks
 fastapi==0.109.0
 uvicorn[standard]==0.27.0
-httpx==0.24.1  # Compatible with both supabase and python-telegram-bot
+httpx~=0.25.2  # Use python-telegram-bot's required version
 gunicorn==21.2.0  # Production WSGI server for Heroku
 
 # Web App server
