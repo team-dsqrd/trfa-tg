@@ -69,10 +69,10 @@ class Settings(BaseSettings):
     enable_community_features: bool = Field(False, env="ENABLE_COMMUNITY_FEATURES")
     enable_pdf_export: bool = Field(False, env="ENABLE_PDF_EXPORT")
     
-    # Payment Settings
+    # Payment Settings (these are fallback defaults - actual pricing is geo-based)
     payment_provider_token: Optional[str] = Field(None, env="PAYMENT_PROVIDER_TOKEN")
-    premium_monthly_price_usd: float = Field(9.99, env="PREMIUM_MONTHLY_PRICE_USD")
-    premium_yearly_price_usd: float = Field(99.99, env="PREMIUM_YEARLY_PRICE_USD")
+    premium_monthly_price_usd: float = Field(10.00, env="PREMIUM_MONTHLY_PRICE_USD")  # Default US pricing
+    premium_yearly_price_usd: float = Field(120.00, env="PREMIUM_YEARLY_PRICE_USD")  # 12 months at US rate
     
     @validator("allowed_hosts", pre=True)
     def parse_allowed_hosts(cls, v):

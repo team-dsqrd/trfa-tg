@@ -11,6 +11,7 @@ from bot.database.supabase_client import supabase_client
 from bot.utils.rate_limiter import RateLimiter
 from bot.utils.translator import translator
 from bot.locales.messages import MESSAGES, LANGUAGE_FLAGS, LANGUAGE_NAMES
+from bot.services.payment import payment_service
 
 
 logger = structlog.get_logger()
@@ -182,52 +183,90 @@ async def safety_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def premium_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Handle /premium command."""
+    """Handle /premium command with dynamic geo-based pricing."""
     user = update.effective_user
     logger.info("Premium command received", user_id=user.id)
-    
-    premium_text = """
-💎 **TheRedFlagApp Premium**
 
-Unlock unlimited power to protect yourself:
+    try:
+        # Get user's database record for language preference
+        db_user = await supabase_client.get_user(user.id)
+        user_lang = db_user.get('language', 'ru') if db_user else 'ru'
 
-**Free Plan:**
-• 3 analyses per day
-• Basic risk assessment
-• Standard processing
+        # Detect user's country and get pricing
+        country_code = await payment_service.detect_user_country(user.id, user_lang)
+        pricing = await payment_service.get_user_pricing(country_code)
 
-**Premium Plan - $9.99/month:**
-• ✅ Unlimited analyses
-• ✅ Priority processing
-• ✅ Detailed psychological insights
-• ✅ Pattern comparison across photos
-• ✅ Export reports as PDF
-• ✅ Voice note analysis (coming soon)
-• ✅ Priority support
+        # Check current subscription status
+        access_status = await payment_service.check_user_access(user.id, user.username)
 
-**Special Offer:** Get 2 months free with yearly plan!
+        # Get messages for user's language
+        messages = MESSAGES.get(user_lang, MESSAGES['ru'])
 
-Empower yourself with knowledge. Stay safe, stay informed.
-"""
-    
-    # Add payment button (if payment token configured)
-    if settings.payment_provider_token:
-        keyboard = [
-            [InlineKeyboardButton("💳 Subscribe Monthly", callback_data="subscribe_monthly")],
-            [InlineKeyboardButton("💰 Subscribe Yearly (Save 17%)", callback_data="subscribe_yearly")],
-        ]
-    else:
-        keyboard = [
-            [InlineKeyboardButton("🔜 Coming Soon", callback_data="premium_soon")],
-        ]
-    
-    reply_markup = InlineKeyboardMarkup(keyboard)
-    
-    await update.message.reply_text(
-        premium_text,
-        reply_markup=reply_markup,
-        parse_mode='Markdown'
-    )
+        if access_status.is_whitelisted:
+            premium_text = "🎉 У вас есть пожизненный неограниченный доступ!"
+            keyboard = []
+        elif access_status.is_premium:
+            premium_text = (
+                "✅ **Активная Premium подписка**\n\n"
+                "У вас есть неограниченный доступ ко всем функциям.\n"
+                "Ваша подписка в настоящее время активна."
+            )
+            keyboard = []
+        else:
+            # Use the template from messages and populate with dynamic pricing
+            premium_template = messages.get("premium_text_template", MESSAGES['ru']["premium_text_template"])
+            premium_text = premium_template.format(
+                region_name=pricing.region_name,
+                monthly_price=pricing.monthly_price,
+                pay_per_use_price=pricing.pay_per_use_price
+            )
+
+            # Create payment buttons with dynamic pricing
+            keyboard = [
+                [InlineKeyboardButton(
+                    f"💎 Подписка ${pricing.monthly_price}/мес",
+                    callback_data="payment:subscription"
+                )],
+                [InlineKeyboardButton(
+                    f"💰 Разовый анализ ${pricing.pay_per_use_price}",
+                    callback_data="payment:single"
+                )]
+            ]
+
+        # Translate if needed (though we're using Russian template)
+        if user_lang != 'ru':
+            premium_text = await translator.translate(premium_text, user_lang)
+
+        reply_markup = InlineKeyboardMarkup(keyboard) if keyboard else None
+
+        await update.message.reply_text(
+            premium_text,
+            reply_markup=reply_markup,
+            parse_mode='Markdown'
+        )
+
+        logger.info(
+            "Premium command completed",
+            user_id=user.id,
+            country_code=country_code,
+            monthly_price=pricing.monthly_price,
+            pay_per_use_price=pricing.pay_per_use_price
+        )
+
+    except Exception as e:
+        logger.error(
+            "Error in premium command",
+            error=str(e),
+            user_id=user.id,
+            exc_info=e
+        )
+
+        # Fallback message
+        await update.message.reply_text(
+            "😔 Произошла ошибка при загрузке информации о Premium. "
+            "Пожалуйста, попробуйте еще раз позже или свяжитесь с поддержкой.",
+            parse_mode='Markdown'
+        )
 
 
 async def feedback_command(update: Update, context: ContextTypes.DEFAULT_TYPE):

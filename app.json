@@ -101,7 +101,7 @@
     "FREE_ANALYSES_DAILY": {
       "description": "Free analyses per day for users",
       "required": false,
-      "value": "3"
+      "value": "1"
     },
     "PREMIUM_ANALYSES_DAILY": {
       "description": "Premium analyses (unlimited)",
@@ -144,14 +144,14 @@
       "value": ""
     },
     "PREMIUM_MONTHLY_PRICE_USD": {
-      "description": "Monthly subscription price in USD",
+      "description": "Monthly subscription price in USD (US default - actual pricing is geo-based)",
       "required": false,
-      "value": "9.99"
+      "value": "10.00"
     },
     "PREMIUM_YEARLY_PRICE_USD": {
-      "description": "Yearly subscription price in USD",
+      "description": "Yearly subscription price in USD (US default - actual pricing is geo-based)",
       "required": false,
-      "value": "99.99"
+      "value": "120.00"
     },
     "SENTRY_DSN": {
       "description": "Sentry DSN for error tracking (optional)",

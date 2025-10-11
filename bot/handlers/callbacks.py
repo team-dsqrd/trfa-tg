@@ -11,6 +11,7 @@ from bot.database.supabase_client import supabase_client
 from bot.utils.translator import translator
 from bot.locales.messages import MESSAGES, LANGUAGE_FLAGS, LANGUAGE_NAMES
 from bot.services.sharing import sharing_service
+from bot.services.payment import payment_service
 from bot.handlers.payments import handle_payment_callback
 
 
@@ -124,25 +125,95 @@ async def handle_show_safety(query, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def handle_show_premium(query, context: ContextTypes.DEFAULT_TYPE):
-    """Show premium features."""
+    """Show premium features with dynamic geo-based pricing."""
     user = query.from_user
 
-    # Get user's language preference
-    db_user = await supabase_client.get_user(user.id)
-    user_lang = db_user.get('language', 'ru') if db_user else 'ru'
-    messages = MESSAGES.get(user_lang, MESSAGES['ru'])
+    try:
+        # Get user's database record for language preference
+        db_user = await supabase_client.get_user(user.id)
+        user_lang = db_user.get('language', 'ru') if db_user else 'ru'
 
-    keyboard = [
-        [InlineKeyboardButton(messages.get("btn_subscribe", "💳 Subscribe"), callback_data="subscribe_monthly")],
-        [InlineKeyboardButton(messages.get("btn_back", "⬅️ Back"), callback_data="show_help")],
-    ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
+        # Detect user's country and get pricing
+        country_code = await payment_service.detect_user_country(user.id, user_lang)
+        pricing = await payment_service.get_user_pricing(country_code)
 
-    await query.message.edit_text(
-        messages.get("premium_text", "💎 **TheRedFlagApp Premium**\n\nUpgrade for unlimited analyses!"),
-        reply_markup=reply_markup,
-        parse_mode='Markdown'
-    )
+        # Check current subscription status
+        access_status = await payment_service.check_user_access(user.id, user.username)
+
+        # Get messages for user's language
+        messages = MESSAGES.get(user_lang, MESSAGES['ru'])
+
+        if access_status.is_whitelisted:
+            premium_text = "🎉 У вас есть пожизненный неограниченный доступ!"
+            keyboard = []
+        elif access_status.is_premium:
+            premium_text = (
+                "✅ **Активная Premium подписка**\n\n"
+                "У вас есть неограниченный доступ ко всем функциям.\n"
+                "Ваша подписка в настоящее время активна."
+            )
+            keyboard = []
+        else:
+            # Use the template from messages and populate with dynamic pricing
+            premium_template = messages.get("premium_text_template", MESSAGES['ru']["premium_text_template"])
+            premium_text = premium_template.format(
+                region_name=pricing.region_name,
+                monthly_price=pricing.monthly_price,
+                pay_per_use_price=pricing.pay_per_use_price
+            )
+
+            # Create payment buttons with dynamic pricing
+            keyboard = [
+                [InlineKeyboardButton(
+                    f"💎 Подписка ${pricing.monthly_price}/мес",
+                    callback_data="payment:subscription"
+                )],
+                [InlineKeyboardButton(
+                    f"💰 Разовый анализ ${pricing.pay_per_use_price}",
+                    callback_data="payment:single"
+                )]
+            ]
+
+        # Add back button
+        if keyboard:
+            keyboard.append([InlineKeyboardButton(messages.get("btn_back", "⬅️ Back"), callback_data="show_help")])
+        else:
+            keyboard = [[InlineKeyboardButton(messages.get("btn_back", "⬅️ Back"), callback_data="show_help")]]
+
+        # Translate if needed (though we're using Russian template)
+        if user_lang != 'ru':
+            premium_text = await translator.translate(premium_text, user_lang)
+
+        reply_markup = InlineKeyboardMarkup(keyboard)
+
+        await query.message.edit_text(
+            premium_text,
+            reply_markup=reply_markup,
+            parse_mode='Markdown'
+        )
+
+        logger.info(
+            "Premium callback completed",
+            user_id=user.id,
+            country_code=country_code,
+            monthly_price=pricing.monthly_price,
+            pay_per_use_price=pricing.pay_per_use_price
+        )
+
+    except Exception as e:
+        logger.error(
+            "Error in premium callback",
+            error=str(e),
+            user_id=user.id,
+            exc_info=e
+        )
+
+        # Fallback message
+        await query.message.edit_text(
+            "😔 Произошла ошибка при загрузке информации о Premium. "
+            "Пожалуйста, попробуйте еще раз позже или свяжитесь с поддержкой.",
+            parse_mode='Markdown'
+        )
 
 
 async def handle_show_hotlines(query, context: ContextTypes.DEFAULT_TYPE):
