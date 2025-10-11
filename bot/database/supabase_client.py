@@ -291,13 +291,46 @@ class SupabaseClient:
             )
             return False
     
+    async def update_user_language(self, telegram_id: int, language: str) -> bool:
+        """
+        Update user's language preference.
+
+        Args:
+            telegram_id: Telegram user ID
+            language: Language code (en, uk, ru)
+
+        Returns:
+            Success status
+        """
+        try:
+            response = self.client.table('users').update(
+                {'language': language}
+            ).eq('telegram_id', telegram_id).execute()
+
+            if response.data:
+                logger.info(
+                    "User language updated in Supabase",
+                    telegram_id=telegram_id,
+                    language=language
+                )
+                return True
+            return False
+
+        except APIError as e:
+            logger.error(
+                "Failed to update user language in Supabase",
+                error=str(e),
+                telegram_id=telegram_id
+            )
+            return False
+
     async def delete_user_data(self, telegram_id: int) -> bool:
         """
         Delete all user data (GDPR compliance).
-        
+
         Args:
             telegram_id: Telegram user ID
-            
+
         Returns:
             Success status
         """

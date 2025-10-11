@@ -5,6 +5,7 @@ Message handlers for processing photos and text messages.
 import io
 import uuid
 import time
+import asyncio
 from typing import Dict, Any
 from telegram import Update
 from telegram.ext import ContextTypes
@@ -16,6 +17,10 @@ from bot.analysis.gpt_analyzer import gpt_analyzer
 from bot.reports.generator import ReportGenerator
 from bot.database.supabase_client import supabase_client
 from bot.utils.rate_limiter import RateLimiter
+from bot.utils.translator import translator
+from bot.locales.messages import MESSAGES
+from bot.services.payment import payment_service
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 
 logger = structlog.get_logger()
@@ -46,45 +51,135 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         largest_photo_size=message.photo[-1].file_size if message.photo else 0
     )
 
-    # Check rate limit
-    try:
-        can_analyze, remaining = await rate_limiter.check_limit(user.id)
-        request_logger.info(
-            "Rate limit check",
-            can_analyze=can_analyze,
-            remaining_analyses=remaining
-        )
-    except Exception as e:
-        request_logger.error(
-            "Rate limiter error",
-            error=str(e),
-            exc_info=e
-        )
-        # Continue anyway if rate limiter fails
-        can_analyze, remaining = True, -1
+    # Check user access with payment service
+    access_status = await payment_service.check_user_access(
+        telegram_id=user.id,
+        username=user.username
+    )
 
-    if not can_analyze:
-        await message.reply_text(
-            Messages.RATE_LIMIT.format(limit=settings.free_analyses_daily),
-            parse_mode='Markdown'
+    request_logger.info(
+        "Access check",
+        allowed=access_status.allowed,
+        reason=access_status.reason,
+        is_whitelisted=access_status.is_whitelisted,
+        remaining_credits=access_status.remaining_free_credits
+    )
+
+    # If no access, show payment options
+    if not access_status.allowed:
+        # Get user's country for pricing
+        db_user = await supabase_client.get_user(user.id)
+        user_lang = db_user.get('language', 'ru') if db_user else 'ru'
+        country_code = await payment_service.detect_user_country(user.id, user_lang)
+        pricing = await payment_service.get_user_pricing(country_code)
+
+        # Create payment message
+        payment_msg = (
+            "🔒 **Access Required**\n\n"
+            "You've used your free analysis. Choose an option to continue:\n\n"
+            f"💎 **Monthly Unlimited**: ${pricing.monthly_price}/month\n"
+            f"💰 **Single Analysis**: ${pricing.pay_per_use_price}\n\n"
+            "Tap below to proceed with payment:"
         )
-        request_logger.warning("Rate limit exceeded", remaining=remaining)
+
+        # Translate if needed
+        if user_lang != 'en':
+            payment_msg = await translator.translate(payment_msg, user_lang)
+
+        # Create payment keyboard
+        keyboard = [
+            [
+                InlineKeyboardButton(
+                    f"💎 Subscribe ${pricing.monthly_price}/mo",
+                    callback_data="payment:subscription"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    f"💰 Pay ${pricing.pay_per_use_price} Once",
+                    callback_data="payment:single"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    "❓ Learn More",
+                    callback_data="show_premium"
+                )
+            ]
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+
+        await message.reply_text(
+            payment_msg,
+            parse_mode='Markdown',
+            reply_markup=reply_markup
+        )
+
+        request_logger.info("Payment required, options shown", country_code=country_code)
         return
 
+    # If using free credit, deduct it
+    if access_status.reason == "free_credit":
+        credit_used = await payment_service.use_free_credit(user.id)
+        if credit_used:
+            request_logger.info("Free credit used", telegram_id=user.id)
+        else:
+            request_logger.error("Failed to use free credit", telegram_id=user.id)
+
+    # Get user's language preference
+    db_user = await supabase_client.get_user(user.id)
+    user_lang = db_user.get('language', 'ru') if db_user else 'ru'
+
+    request_logger.info(
+        "User language preference",
+        language=user_lang,
+        has_db_user=db_user is not None,
+        will_use_prompt=f"bot{'_' + user_lang.upper() if user_lang != 'en' else ''}.md"
+    )
+
+    # Get localized processing message
+    processing_text = await translator.translate_system_message(
+        "processing",
+        user_lang
+    )
+
     # Send processing message
-    processing_msg = await message.reply_text(Messages.PROCESSING)
+    processing_msg = await message.reply_text(processing_text)
 
     try:
-        # Stage 1: Download photo
+        # Stage 1: Download photo with retry logic
         stage_start = time.time()
         request_logger.info("Stage 1: Downloading photo")
 
         # Get the largest photo
         photo_file = await message.photo[-1].get_file()
 
-        # Download photo to memory
+        # Download photo to memory with retry logic
         photo_bytes = io.BytesIO()
-        await photo_file.download_to_memory(photo_bytes)
+        download_attempts = 3
+        for attempt in range(download_attempts):
+            try:
+                await photo_file.download_to_memory(photo_bytes)
+                break
+            except Exception as download_error:
+                request_logger.warning(
+                    f"Photo download attempt {attempt + 1} failed",
+                    error=str(download_error),
+                    attempt=attempt + 1,
+                    max_attempts=download_attempts
+                )
+                if attempt == download_attempts - 1:
+                    # Last attempt failed
+                    error_msg = (
+                        "😔 Не удалось загрузить фото. Возникла проблема с сетью.\n\n"
+                        "Пожалуйста, попробуйте еще раз через несколько секунд."
+                    )
+                    await processing_msg.edit_text(error_msg, parse_mode='Markdown')
+                    return
+                # Wait before retry
+                await asyncio.sleep(2 ** attempt)
+                photo_bytes = io.BytesIO()
+
         photo_bytes.seek(0)
         image_data = photo_bytes.read()
 
@@ -130,22 +225,34 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             elif error_code == "low_quality":
                 error_message += "\n\n💡 *Tip:* Try taking the photo in better lighting or at a higher resolution."
 
+            # Translate error message if needed
+            if user_lang != 'en':
+                error_message = await translator.translate(error_message, user_lang)
+
             await processing_msg.edit_text(error_message, parse_mode='Markdown')
             return
         
-        # Stage 3: GPT-4V Analysis
+        # Stage 3: GPT-4V Analysis - FORCE RUSSIAN
         stage_start = time.time()
-        request_logger.info("Stage 3: Starting GPT-4V analysis")
+        request_logger.info(
+            "Stage 3: Starting GPT-4V analysis (Russian forced)",
+            user_language=user_lang,
+            analysis_language='ru',
+            prompt_file='bot_RU.md'
+        )
 
+        # ALWAYS use Russian for analysis regardless of user language preference
         analysis_result = await gpt_analyzer.analyze_image(
             image_data,
-            user.id
+            user.id,
+            language='ru'  # Force Russian prompt
         )
 
         request_logger.info(
             "GPT-4V analysis complete",
             success=analysis_result["success"],
             model_used=analysis_result.get("model_used"),
+            language_used=user_lang,
             confidence_score=analysis_result.get("confidence_score"),
             duration_ms=int((time.time() - stage_start) * 1000),
             error=analysis_result.get("error") if not analysis_result["success"] else None
@@ -184,26 +291,30 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await processing_msg.edit_text(error_msg, parse_mode='Markdown')
             return
 
-        # Stage 4: Generate Report
+        # Stage 4: Generate Report (Russian analysis forced)
         stage_start = time.time()
-        request_logger.info("Stage 4: Generating report")
-
-        report = await report_generator.format_telegram_message(
-            analysis_result["raw_analysis"],
-            analysis_result["structured_data"]
-        )
-
         request_logger.info(
-            "Report generated",
-            report_length=len(report["text"]),
-            has_keyboard=report.get("keyboard") is not None,
-            duration_ms=int((time.time() - stage_start) * 1000)
+            "Stage 4: Generating report",
+            analysis_language='ru',  # Always Russian
+            user_ui_language=user_lang,
+            native_prompt_used=True
         )
 
-        # Stage 5: Save to Database
+        # Analysis is always in Russian since we force bot_RU.md
+        # No translation needed - output is already in Russian
+        translated_analysis = analysis_result["raw_analysis"]
+
+        # Log that we're using Russian analysis
+        request_logger.info(
+            "Using Russian analysis output",
+            forced_language='ru'
+        )
+
+        # Stage 5: Save to Database FIRST (before generating report)
         stage_start = time.time()
         request_logger.info("Stage 5: Saving to database")
 
+        saved_analysis = None
         try:
             # First get or create the user to get their Supabase ID
             user_data = await supabase_client.get_user(user.id)
@@ -215,12 +326,13 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     'analysis_json': analysis_result["structured_data"],
                     'confidence_score': analysis_result["structured_data"].get("confidence_score", 75)
                 }
-                await supabase_client.save_analysis(analysis_data)
+                saved_analysis = await supabase_client.save_analysis(analysis_data)
             else:
                 request_logger.warning("User not found in database, skipping analysis save")
 
             request_logger.info(
                 "Analysis saved to database",
+                analysis_id=saved_analysis.get("id") if saved_analysis else None,
                 duration_ms=int((time.time() - stage_start) * 1000)
             )
         except Exception as db_error:
@@ -230,6 +342,25 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 exc_info=db_error
             )
             # Continue anyway - don't fail the entire request
+
+        # Generate report with analysis ID for sharing
+        stage_start = time.time()
+        request_logger.info("Stage 6: Generating report")
+
+        analysis_id = saved_analysis.get("id") if saved_analysis else None
+        report = await report_generator.format_telegram_message(
+            translated_analysis,
+            analysis_result["structured_data"],
+            analysis_id=analysis_id
+        )
+
+        request_logger.info(
+            "Report generated",
+            report_length=len(report["text"]),
+            has_keyboard=report.get("keyboard") is not None,
+            has_share_button=analysis_id is not None,
+            duration_ms=int((time.time() - stage_start) * 1000)
+        )
 
         # Update rate limiter
         try:
@@ -249,13 +380,21 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # If high risk, send safety reminder
         if analysis_result["structured_data"].get("risk_level") == "HIGH":
-            await message.reply_text(
+            safety_reminder = (
                 "⚠️ **Safety Reminder:**\n\n"
                 "• Trust your instincts\n"
                 "• Meet in public places\n"
                 "• Tell a friend your plans\n"
                 "• Video chat first\n\n"
-                "Your safety is the priority. Use /safety for more tips.",
+                "Your safety is the priority. Use /safety for more tips."
+            )
+
+            # Translate safety reminder if needed
+            if user_lang != 'en':
+                safety_reminder = await translator.translate(safety_reminder, user_lang)
+
+            await message.reply_text(
+                safety_reminder,
                 parse_mode='Markdown'
             )
 
@@ -296,15 +435,20 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     message = update.message
     text = message.text
-    
+
     # Check if we're expecting feedback
     if context.user_data.get('expecting_feedback'):
         await handle_feedback_text(update, context, text)
         return
-    
+
+    # Get user's language preference
+    db_user = await supabase_client.get_user(user.id)
+    user_lang = db_user.get('language', 'ru') if db_user else 'ru'
+    messages = MESSAGES.get(user_lang, MESSAGES['ru'])
+
     # Default response for non-command text
     await message.reply_text(
-        "📸 Please send me a photo to analyze, or use /help to see available commands.",
+        messages.get("default_text_response", "📸 Please send me a photo to analyze, or use /help to see available commands."),
         parse_mode='Markdown'
     )
 
@@ -327,9 +471,13 @@ async def handle_feedback_text(update: Update, context: ContextTypes.DEFAULT_TYP
     # Clear feedback state
     context.user_data['expecting_feedback'] = False
     
+    # Get user's language preference
+    db_user = await supabase_client.get_user(user.id)
+    user_lang = db_user.get('language', 'ru') if db_user else 'ru'
+    messages = MESSAGES.get(user_lang, MESSAGES['ru'])
+
     # Thank the user
     await update.message.reply_text(
-        "✅ Thank you for your feedback! We appreciate you taking the time to help us improve.\n\n"
-        "Our team will review your message and take it into consideration.",
+        messages.get("feedback_received", "✅ Thank you for your feedback! We appreciate you taking the time to help us improve."),
         parse_mode='Markdown'
     )

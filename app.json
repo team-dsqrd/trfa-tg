@@ -1,0 +1,186 @@
+{
+  "name": "TheRedFlagApp Telegram Bot",
+  "description": "AI-powered dating safety bot that analyzes facial features to identify potential behavioral patterns",
+  "repository": "https://github.com/yourusername/trfa-tg",
+  "logo": "https://raw.githubusercontent.com/yourusername/trfa-tg/main/logo.png",
+  "keywords": [
+    "telegram",
+    "bot",
+    "ai",
+    "openai",
+    "dating-safety"
+  ],
+  "stack": "heroku-22",
+  "buildpacks": [
+    {
+      "url": "heroku/python"
+    }
+  ],
+  "addons": [
+    {
+      "plan": "heroku-postgresql:mini",
+      "as": "DATABASE"
+    },
+    {
+      "plan": "heroku-redis:mini",
+      "as": "REDIS",
+      "options": {
+        "version": "7"
+      }
+    }
+  ],
+  "env": {
+    "TELEGRAM_BOT_TOKEN": {
+      "description": "Telegram Bot Token from @BotFather",
+      "required": true,
+      "value": ""
+    },
+    "OPENAI_API_KEY": {
+      "description": "OpenAI API Key for GPT-4o vision",
+      "required": true,
+      "value": ""
+    },
+    "SUPABASE_URL": {
+      "description": "Supabase project URL",
+      "required": true,
+      "value": "https://your-project.supabase.co"
+    },
+    "SUPABASE_KEY": {
+      "description": "Supabase anon public key",
+      "required": true,
+      "value": ""
+    },
+    "SUPABASE_SERVICE_KEY": {
+      "description": "Supabase service role key (optional but recommended)",
+      "required": false,
+      "value": ""
+    },
+    "SECRET_KEY": {
+      "description": "Secret key for security (auto-generated)",
+      "generator": "secret"
+    },
+    "WEBHOOK_SECRET": {
+      "description": "Webhook secret for Telegram verification (auto-generated)",
+      "generator": "secret"
+    },
+    "WEBHOOK_URL": {
+      "description": "Will be set automatically to your Heroku app URL",
+      "required": false,
+      "value": ""
+    },
+    "ENVIRONMENT": {
+      "description": "Environment mode",
+      "required": true,
+      "value": "production"
+    },
+    "DEBUG": {
+      "description": "Debug mode",
+      "required": true,
+      "value": "False"
+    },
+    "LOG_LEVEL": {
+      "description": "Logging level",
+      "required": true,
+      "value": "INFO"
+    },
+    "ALLOWED_HOSTS": {
+      "description": "Comma-separated list of allowed hosts",
+      "required": true,
+      "value": ".herokuapp.com"
+    },
+    "RATE_LIMIT_PER_USER_HOURLY": {
+      "description": "Hourly rate limit per user",
+      "required": false,
+      "value": "10"
+    },
+    "RATE_LIMIT_PER_USER_DAILY": {
+      "description": "Daily rate limit per user",
+      "required": false,
+      "value": "30"
+    },
+    "FREE_ANALYSES_DAILY": {
+      "description": "Free analyses per day for users",
+      "required": false,
+      "value": "3"
+    },
+    "PREMIUM_ANALYSES_DAILY": {
+      "description": "Premium analyses (unlimited)",
+      "required": false,
+      "value": "unlimited"
+    },
+    "IMAGE_AUTO_DELETE_HOURS": {
+      "description": "Hours before auto-deleting images",
+      "required": false,
+      "value": "24"
+    },
+    "MAX_IMAGE_SIZE_MB": {
+      "description": "Maximum image size in MB",
+      "required": false,
+      "value": "10"
+    },
+    "ALLOWED_IMAGE_FORMATS": {
+      "description": "Allowed image formats",
+      "required": false,
+      "value": "jpeg,jpg,png"
+    },
+    "ENABLE_VOICE_ANALYSIS": {
+      "description": "Enable voice analysis feature",
+      "required": false,
+      "value": "False"
+    },
+    "ENABLE_COMMUNITY_FEATURES": {
+      "description": "Enable community features",
+      "required": false,
+      "value": "False"
+    },
+    "ENABLE_PDF_EXPORT": {
+      "description": "Enable PDF export feature",
+      "required": false,
+      "value": "False"
+    },
+    "PAYMENT_PROVIDER_TOKEN": {
+      "description": "Telegram payment provider token (optional)",
+      "required": false,
+      "value": ""
+    },
+    "PREMIUM_MONTHLY_PRICE_USD": {
+      "description": "Monthly subscription price in USD",
+      "required": false,
+      "value": "9.99"
+    },
+    "PREMIUM_YEARLY_PRICE_USD": {
+      "description": "Yearly subscription price in USD",
+      "required": false,
+      "value": "99.99"
+    },
+    "SENTRY_DSN": {
+      "description": "Sentry DSN for error tracking (optional)",
+      "required": false,
+      "value": ""
+    },
+    "SENTRY_ENVIRONMENT": {
+      "description": "Sentry environment",
+      "required": false,
+      "value": "production"
+    },
+    "OPENAI_MODEL": {
+      "description": "OpenAI model to use",
+      "required": false,
+      "value": "gpt-4o"
+    },
+    "OPENAI_MAX_TOKENS": {
+      "description": "Maximum tokens for OpenAI response",
+      "required": false,
+      "value": "4000"
+    }
+  },
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  },
+  "scripts": {
+    "postdeploy": "python apply_migrations.py"
+  }
+}

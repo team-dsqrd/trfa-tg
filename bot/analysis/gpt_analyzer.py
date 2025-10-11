@@ -15,6 +15,9 @@ import io
 from bot.config import settings
 from bot.analysis.prompts import load_system_prompt
 from bot.utils.retry_handler import retry_with_backoff, openai_circuit_breaker
+from bot.analysis.feature_extractor import facial_feature_extractor
+import cv2
+import numpy as np
 
 
 logger = structlog.get_logger()
@@ -28,63 +31,96 @@ class GPTAnalyzer:
         self.client = AsyncOpenAI(api_key=settings.openai_api_key)
         self.model = settings.openai_model
         self.max_tokens = settings.openai_max_tokens
-        self.system_prompt = load_system_prompt()
+        # System prompt will be loaded per request based on user language
     
     async def analyze_image(
         self,
         image_bytes: bytes,
         user_id: int,
+        language: str = 'en',
     ) -> Dict[str, any]:
         """
-        Analyze a facial image using GPT-4 Vision with retry logic and enhanced error handling.
+        Analyze a facial image using GPT-4o (text-only) with facial feature extraction.
 
         Args:
             image_bytes: The image data as bytes
             user_id: Telegram user ID for logging
+            language: Language code ('en', 'ru', 'uk') for system prompt selection
 
         Returns:
             Dictionary containing analysis results
         """
         start_time = time.time()
-        request_logger = logger.bind(user_id=user_id, function="analyze_image")
+        request_logger = logger.bind(user_id=user_id, language=language, function="analyze_image")
+
+        # FORCE RUSSIAN PROMPT - Always use bot_RU.md regardless of user language
+        system_prompt = load_system_prompt('ru')  # Always load Russian prompt
+        request_logger.info(
+            "Loading Russian prompt (forced)",
+            requested_language=language,
+            actual_language='ru',
+            prompt_file='bot_RU.md'
+        )
 
         try:
-            # Encode image to base64
-            base64_image = self._encode_image(image_bytes)
+            # Extract facial features from image
+            request_logger.info(
+                "Extracting facial features for text-based analysis",
+                image_size=len(image_bytes),
+                model=self.model
+            )
+
+            # Convert image bytes to OpenCV format
+            nparr = np.frombuffer(image_bytes, np.uint8)
+            image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+            if image is None:
+                raise ValueError("Failed to decode image")
+
+            # Extract facial features as text
+            features = facial_feature_extractor.extract_features(image)
+
+            if "error" in features:
+                request_logger.error(
+                    "Feature extraction failed",
+                    error=features["error"]
+                )
+                return {
+                    "success": False,
+                    "error": f"Failed to extract facial features: {features['error']}",
+                    "error_type": "feature_extraction",
+                    "raw_analysis": None,
+                    "structured_data": None,
+                }
+
+            feature_description = features.get("text_description", "")
 
             request_logger.info(
-                "Starting GPT-4V analysis",
-                image_size=len(image_bytes),
-                base64_size=len(base64_image),
-                model=self.model
+                "Features extracted successfully",
+                description_length=len(feature_description)
             )
 
             # Define the API call as an async function for retry logic
             async def make_api_call():
                 # Check circuit breaker
                 async def api_request():
+                    # Create analysis prompt with extracted features
+                    analysis_prompt = f"""Based on the following detailed facial feature analysis, provide a comprehensive behavioral risk assessment according to your 6-point framework:
+
+{feature_description}
+
+Please analyze these features for potential behavioral red flags, narcissistic traits, manipulation potential, and emotional availability indicators. Provide a risk assessment with specific cautionary advice."""
+
                     return await self.client.chat.completions.create(
                         model=self.model,
                         messages=[
                             {
                                 "role": "system",
-                                "content": self.system_prompt
+                                "content": system_prompt
                             },
                             {
                                 "role": "user",
-                                "content": [
-                                    {
-                                        "type": "text",
-                                        "text": "Please analyze this photo according to the 6-point framework and provide a comprehensive risk assessment."
-                                    },
-                                    {
-                                        "type": "image_url",
-                                        "image_url": {
-                                            "url": f"data:image/jpeg;base64,{base64_image}",
-                                            "detail": "high"
-                                        }
-                                    }
-                                ]
+                                "content": analysis_prompt
                             }
                         ],
                         max_tokens=self.max_tokens,
@@ -115,21 +151,23 @@ class GPTAnalyzer:
             processing_time = time.time() - start_time
 
             request_logger.info(
-                "GPT-4V analysis complete",
+                "GPT-4o text analysis complete",
+                language=language,
                 response_length=len(analysis_text),
                 processing_time_seconds=round(processing_time, 2),
-                tokens_used=response.usage.total_tokens if hasattr(response, 'usage') else None
+                tokens_used=response.usage.total_tokens if hasattr(response, 'usage') else None,
+                prompt_language=language
             )
 
-            # Parse the analysis into structured data
-            analysis_data = self._parse_analysis(analysis_text)
+            # Skip parsing - return raw analysis as-is
+            # analysis_data = self._parse_analysis(analysis_text)
 
             return {
                 "success": True,
                 "raw_analysis": analysis_text,
-                "structured_data": analysis_data,
+                "structured_data": {},  # Empty dict since we're not parsing
                 "model_used": self.model,
-                "confidence_score": analysis_data.get("confidence_score", 75),
+                "confidence_score": None,  # No parsing means no confidence score
                 "processing_time": processing_time,
                 "tokens_used": response.usage.total_tokens if hasattr(response, 'usage') else None
             }

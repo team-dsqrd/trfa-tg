@@ -22,6 +22,7 @@ from telegram.ext import (
     CommandHandler,
     MessageHandler,
     CallbackQueryHandler,
+    PreCheckoutQueryHandler,
     filters,
 )
 
@@ -35,6 +36,12 @@ from bot.handlers.commands import (
     premium_command,
     feedback_command,
     delete_command,
+    language_command,
+)
+from bot.handlers.payments import (
+    subscribe_command,
+    handle_pre_checkout_query,
+    handle_successful_payment,
 )
 from bot.handlers.messages import handle_photo, handle_text
 from bot.handlers.callbacks import handle_callback_query
@@ -42,7 +49,16 @@ from bot.handlers.debug import debug_command, test_component_command
 from bot.database.operations import init_database
 from bot.utils.logging_config import configure_logging
 from bot.monitoring.health_check import health_checker
+from bot.services.sharing import sharing_service
 
+# Import Heroku config if available
+try:
+    from bot.heroku_config import configure_for_heroku, is_heroku, get_heroku_port
+    if is_heroku():
+        configure_for_heroku()
+except ImportError:
+    is_heroku = lambda: False
+    get_heroku_port = lambda: 8000
 
 # Configure structured logging
 logger = structlog.get_logger()
@@ -98,6 +114,11 @@ async def error_handler(update: Update, context):
 async def post_init(application: Application) -> None:
     """Initialize resources after bot starts with validation."""
     logger.info("Initializing bot resources...")
+
+    # Set bot username for sharing service
+    bot_info = await application.bot.get_me()
+    sharing_service.set_bot_username(bot_info.username)
+    logger.info(f"Bot username set: @{bot_info.username}")
 
     # Run startup health checks
     logger.info("Running startup health checks...")
@@ -165,6 +186,8 @@ async def post_init(application: Application) -> None:
             ("history", "View past analyses"),
             ("help", "How to use the bot"),
             ("safety", "Dating safety tips"),
+            ("language", "Change language"),
+            ("subscribe", "Subscription options"),
             ("premium", "Upgrade to premium"),
             ("feedback", "Send feedback"),
             ("delete", "Delete your data"),
@@ -211,6 +234,8 @@ def create_application() -> Application:
     application.add_handler(CommandHandler("scan", scan_command))
     application.add_handler(CommandHandler("history", history_command))
     application.add_handler(CommandHandler("safety", safety_command))
+    application.add_handler(CommandHandler("language", language_command))
+    application.add_handler(CommandHandler("subscribe", subscribe_command))
     application.add_handler(CommandHandler("premium", premium_command))
     application.add_handler(CommandHandler("feedback", feedback_command))
     application.add_handler(CommandHandler("delete", delete_command))
@@ -225,6 +250,13 @@ def create_application() -> Application:
     
     # Callback query handler for inline keyboards
     application.add_handler(CallbackQueryHandler(handle_callback_query))
+
+    # Payment handlers
+    application.add_handler(PreCheckoutQueryHandler(handle_pre_checkout_query))
+    application.add_handler(MessageHandler(
+        filters.SUCCESSFUL_PAYMENT,
+        handle_successful_payment
+    ))
     
     # Error handler
     application.add_error_handler(error_handler)
@@ -327,9 +359,10 @@ async def main():
             logger.info("Starting bot in webhook mode", url=settings.webhook_url)
             
             # Start webhook
+            port = get_heroku_port() if is_heroku() else 8000
             await application.run_webhook(
                 listen="0.0.0.0",
-                port=8000,
+                port=port,
                 url_path=f"webhook/{settings.webhook_secret}",
                 webhook_url=f"{settings.webhook_url}/webhook/{settings.webhook_secret}",
                 secret_token=settings.webhook_secret,

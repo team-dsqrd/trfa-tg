@@ -13,322 +13,413 @@ logger = structlog.get_logger()
 
 class ReportGenerator:
     """Generates formatted reports from analysis results."""
-    
+
     def __init__(self):
         """Initialize the report generator."""
         self.max_message_length = 4096  # Telegram's max message length
-        
+
+        # Emoji mapping for sections (Russian)
+        self.section_emojis = {
+            "структур": "🏗️",  # Структура лица
+            "глаз": "👁️",      # Глаза
+            "бров": "👁️",      # Брови
+            "нос": "👃",        # Нос
+            "губ": "👄",        # Губы
+            "лоб": "🧠",        # Лоб
+            "выражен": "😐",    # Выражение
+            "психолог": "💭",   # Психологические
+            "поведен": "🎭",    # Поведенческие
+            "риск": "⚠️",       # Риски
+            "совет": "💡",      # Советы
+            "предостереж": "⚠️", # Предостережения
+            "осторожн": "⚠️",   # Осторожность
+            "внимани": "🔍",    # Внимание
+        }
+
+        # Risk level indicators
+        self.risk_indicators = {
+            "HIGH": "🔴",
+            "MEDIUM": "🟡",
+            "LOW": "🟢",
+            "UNKNOWN": "⚪"
+        }
+
     async def format_telegram_message(
         self,
         raw_analysis: str,
-        structured_data: Dict
+        structured_data: Dict,
+        analysis_id: Optional[str] = None
     ) -> Dict:
         """
-        Format analysis results into a Telegram message.
-        Now handles dating safety advice format.
+        Format the analysis into a visually appealing Telegram message.
 
         Args:
             raw_analysis: Raw text from GPT analysis
             structured_data: Parsed structured data
+            analysis_id: Optional analysis ID for sharing
 
         Returns:
-            Dictionary with formatted text and optional keyboard
+            Dictionary with formatted text and keyboard
         """
         try:
-            # Check if this is a safety response or new format
-            if structured_data.get("is_safety_response") or structured_data.get("advice_type") == "dating_safety":
-                return self._format_safety_advice(raw_analysis, structured_data)
+            # Extract key information
+            nickname = structured_data.get("nickname", "Анализируемый")
+            risk_level = structured_data.get("risk_level", "MEDIUM")
+            confidence = structured_data.get("confidence_score", 75)
 
-            # For legacy format (if any)
-            formatted_text = self._clean_analysis_text(raw_analysis)
+            # Format the message with visual structure
+            formatted_message = self._create_formatted_report(
+                raw_analysis,
+                nickname,
+                risk_level,
+                confidence
+            )
 
-            # Ensure it fits within Telegram's limit
-            if len(formatted_text) > self.max_message_length - 200:
-                formatted_text = self._truncate_smartly(formatted_text)
+            # Create action keyboard
+            keyboard = self._create_enhanced_keyboard(risk_level, analysis_id)
 
-            # Create inline keyboard for actions
-            keyboard = self._create_safety_keyboard()
+            # Check message length and truncate if needed
+            if len(formatted_message) > self.max_message_length - 100:
+                formatted_message = self._truncate_smartly(formatted_message)
 
             return {
-                "text": formatted_text,
+                "text": formatted_message,
                 "keyboard": keyboard
             }
 
         except Exception as e:
-            logger.error(
-                "Failed to format report",
-                error=str(e),
-                exc_info=e
-            )
-
-            # Fallback formatting
+            logger.error(f"Failed to format message: {e}")
+            # Fallback to raw analysis with basic formatting
             return {
-                "text": self._create_fallback_report(raw_analysis, structured_data),
-                "keyboard": None
+                "text": self._create_simple_format(raw_analysis, structured_data),
+                "keyboard": self._create_enhanced_keyboard("MEDIUM", analysis_id)
             }
 
-    def _format_safety_advice(self, raw_analysis: str, structured_data: Dict) -> Dict:
-        """
-        Format dating safety advice into a Telegram message.
+    def _create_formatted_report(
+        self,
+        raw_analysis: str,
+        nickname: str,
+        risk_level: str,
+        confidence: int
+    ) -> str:
+        """Create a visually formatted report."""
 
-        Args:
-            raw_analysis: Raw text from GPT
-            structured_data: Parsed data
+        # Header with analysis complete notification
+        message = "🔍 *АНАЛИЗ ЗАВЕРШЕН*\n"
+        message += "━" * 25 + "\n\n"
 
-        Returns:
-            Formatted message dictionary
-        """
-        # Start with header
-        message = "💝 **Dating Safety Advisor**\n"
-        message += "=" * 25 + "\n\n"
+        # Profile summary box
+        risk_emoji = self.risk_indicators.get(risk_level, "⚪")
+        message += f"👤 *Профиль:* \"{nickname}\"\n"
+        message += f"📊 *Уровень риска:* {risk_emoji} {self._translate_risk_level(risk_level)}\n"
+        message += f"🎯 *Точность:* {self._create_confidence_bar(confidence)} {confidence}%\n\n"
+        message += "═" * 25 + "\n\n"
 
-        # Add main content
-        if structured_data.get("safety_tips"):
-            message += "🛡️ **Key Safety Tips:**\n"
-            for i, tip in enumerate(structured_data["safety_tips"][:5], 1):
-                message += f"{i}. {tip}\n"
-            message += "\n"
+        # Parse and format sections
+        sections = self._parse_sections(raw_analysis)
 
-        # Add sections if available
-        if "safety_insights" in structured_data.get("sections", {}):
-            insights = structured_data["sections"]["safety_insights"]
-            # Clean and truncate if needed
-            insights = self._clean_analysis_text(insights)
-            if len(insights) > 500:
-                insights = insights[:497] + "..."
-            message += insights + "\n\n"
+        for section_title, section_content in sections.items():
+            # Find appropriate emoji for section
+            section_emoji = self._get_section_emoji(section_title)
 
-        # Add general reminder
-        message += "💡 **Remember:**\n"
-        message += "• Trust your instincts\n"
-        message += "• Meet in public places\n"
-        message += "• Tell a friend your plans\n"
-        message += "• Take your time getting to know someone\n\n"
+            # Format section header
+            message += f"{section_emoji} *{section_title.upper()}*\n"
 
-        # Add footer
-        message += "_Stay safe and enjoy dating! Use /safety for more tips._"
+            # Format section content
+            formatted_content = self._format_section_content(section_content)
+            message += formatted_content + "\n\n"
 
-        # Create keyboard with safety actions
-        keyboard = self._create_safety_keyboard()
+        # Add safety reminder footer
+        message += "═" * 25 + "\n\n"
+        message += "💡 *Помните:* доверяйте своей интуиции\n"
+        message += "📍 Встречайтесь в общественных местах\n"
+        message += "🛡️ Используйте /safety для советов по безопасности"
 
-        return {
-            "text": message,
-            "keyboard": keyboard
+        return message
+
+    def _parse_sections(self, raw_analysis: str) -> Dict[str, str]:
+        """Parse raw analysis into sections."""
+        sections = {}
+        current_section = None
+        current_content = []
+
+        lines = raw_analysis.split('\n')
+
+        for line in lines:
+            # Check if this is a section header (numbered or contains keywords)
+            if self._is_section_header(line):
+                # Save previous section if exists
+                if current_section:
+                    sections[current_section] = '\n'.join(current_content)
+
+                # Start new section
+                current_section = self._clean_section_header(line)
+                current_content = []
+            elif current_section:
+                # Add content to current section
+                if line.strip():
+                    current_content.append(line.strip())
+
+        # Save last section
+        if current_section and current_content:
+            sections[current_section] = '\n'.join(current_content)
+
+        # If no sections found, create basic structure
+        if not sections:
+            sections = self._create_default_sections(raw_analysis)
+
+        return sections
+
+    def _is_section_header(self, line: str) -> bool:
+        """Check if a line is a section header."""
+        line_lower = line.lower()
+
+        # Check for numbered sections
+        if re.match(r'^\d+\.?\s+', line):
+            return True
+
+        # Check for key section words
+        section_keywords = [
+            'структур', 'глаз', 'бров', 'нос', 'губ', 'лоб',
+            'выражен', 'психолог', 'поведен', 'риск',
+            'совет', 'предостереж', 'осторожн', 'рекоменд'
+        ]
+
+        return any(keyword in line_lower for keyword in section_keywords)
+
+    def _clean_section_header(self, header: str) -> str:
+        """Clean and format section header."""
+        # Remove numbering
+        header = re.sub(r'^\d+\.?\s*', '', header)
+        # Remove markdown symbols
+        header = header.replace('*', '').replace('#', '').replace(':', '')
+        # Remove extra whitespace
+        header = ' '.join(header.split())
+        # Limit length
+        if len(header) > 50:
+            header = header[:47] + "..."
+        return header
+
+    def _get_section_emoji(self, section_title: str) -> str:
+        """Get appropriate emoji for section title."""
+        title_lower = section_title.lower()
+
+        for keyword, emoji in self.section_emojis.items():
+            if keyword in title_lower:
+                return emoji
+
+        # Default emoji for unknown sections
+        return "📌"
+
+    def _format_section_content(self, content: str) -> str:
+        """Format section content with proper structure."""
+        lines = content.split('\n')
+        formatted_lines = []
+
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+
+            # Check if it's a bullet point
+            if line.startswith(('•', '-', '*', '·')):
+                # Ensure consistent bullet format
+                line = '• ' + line.lstrip('•-*· ')
+            elif not line.startswith('• '):
+                # Add bullet if it's not already there
+                line = '• ' + line
+
+            # Limit line length for readability
+            if len(line) > 100:
+                # Smart wrap at word boundaries
+                wrapped = self._wrap_line(line, 100)
+                formatted_lines.extend(wrapped)
+            else:
+                formatted_lines.append(line)
+
+        return '\n'.join(formatted_lines[:10])  # Limit to 10 lines per section
+
+    def _wrap_line(self, line: str, max_length: int) -> list:
+        """Wrap a long line at word boundaries."""
+        if len(line) <= max_length:
+            return [line]
+
+        words = line.split()
+        wrapped = []
+        current = []
+        current_length = 0
+
+        for word in words:
+            if current_length + len(word) + 1 <= max_length:
+                current.append(word)
+                current_length += len(word) + 1
+            else:
+                if current:
+                    wrapped.append(' '.join(current))
+                current = [word] if word.startswith('•') else ['  ' + word]
+                current_length = len(current[0])
+
+        if current:
+            wrapped.append(' '.join(current))
+
+        return wrapped
+
+    def _create_default_sections(self, raw_analysis: str) -> Dict[str, str]:
+        """Create default sections if parsing fails."""
+        lines = raw_analysis.split('\n')
+
+        # Try to extract key information
+        sections = {}
+
+        # Group lines into rough sections
+        chunk_size = len(lines) // 4 if len(lines) > 4 else 1
+
+        if chunk_size > 0:
+            sections["Основные характеристики"] = '\n'.join(lines[:chunk_size])
+            sections["Психологические маркеры"] = '\n'.join(lines[chunk_size:chunk_size*2])
+            sections["Поведенческие паттерны"] = '\n'.join(lines[chunk_size*2:chunk_size*3])
+            sections["Рекомендации"] = '\n'.join(lines[chunk_size*3:])
+        else:
+            sections["Анализ"] = raw_analysis
+
+        return sections
+
+    def _translate_risk_level(self, risk_level: str) -> str:
+        """Translate risk level to Russian."""
+        translations = {
+            "HIGH": "ВЫСОКИЙ",
+            "MEDIUM": "СРЕДНИЙ",
+            "LOW": "НИЗКИЙ",
+            "UNKNOWN": "НЕОПРЕДЕЛЕН"
         }
+        return translations.get(risk_level, risk_level)
 
-    def _create_safety_keyboard(self) -> Optional[InlineKeyboardMarkup]:
-        """
-        Create inline keyboard with safety-focused actions.
+    def _create_confidence_bar(self, confidence: int) -> str:
+        """Create a visual confidence bar."""
+        filled = int(confidence / 10)
+        empty = 10 - filled
+        return "█" * filled + "░" * empty
 
-        Returns:
-            InlineKeyboardMarkup or None
-        """
-        buttons = []
+    def _create_simple_format(self, raw_analysis: str, structured_data: Dict) -> str:
+        """Create a simple formatted version as fallback."""
+        nickname = structured_data.get("nickname", "Анализируемый")
+        risk_level = structured_data.get("risk_level", "MEDIUM")
+        confidence = structured_data.get("confidence_score", 75)
+        risk_emoji = self.risk_indicators.get(risk_level, "⚪")
 
-        # Safety tips button
-        buttons.append([
-            InlineKeyboardButton("🛡️ More Safety Tips", callback_data="show_safety")
-        ])
+        message = f"""🔍 *Анализ завершен*
 
-        # New analysis button
-        buttons.append([
-            InlineKeyboardButton("💬 Get More Advice", callback_data="prompt_photo")
-        ])
+👤 *Субъект:* "{nickname}"
+📊 *Уровень риска:* {risk_emoji} {self._translate_risk_level(risk_level)}
+🎯 *Точность:* {confidence}%
 
-        # Premium button for additional features
-        buttons.append([
-            InlineKeyboardButton("✨ Premium Features", callback_data="show_premium")
-        ])
+━━━━━━━━━━━━━━━━━━━━━━━━━
 
-        return InlineKeyboardMarkup(buttons) if buttons else None
-    
-    def _clean_analysis_text(self, text: str) -> str:
-        """
-        Clean and format the analysis text for Telegram.
-        
-        Args:
-            text: Raw analysis text
-            
-        Returns:
-            Cleaned and formatted text
-        """
-        # Ensure proper markdown formatting
-        text = text.replace("**", "*")  # Convert to Telegram's bold format
-        text = text.replace("###", "")  # Remove markdown headers
-        text = text.replace("##", "")
-        
-        # Fix bullet points
-        text = text.replace("•", "•")
-        text = text.replace("- ", "• ")
-        
-        # Ensure emojis are properly spaced
-        text = re.sub(r'([🔴🟡🟢⚠️💡📊🎯])', r'\1 ', text)
-        
-        # Clean up excessive whitespace
-        text = re.sub(r'\n{3,}', '\n\n', text)
-        
-        # Ensure keywords are properly formatted
-        text = re.sub(
-            r'Keywords?:\s*\[([^\]]+)\]',
-            lambda m: f"*Keywords:* {m.group(1)}",
-            text
-        )
-        
-        return text.strip()
-    
+{raw_analysis[:3500]}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━
+
+💡 *Помните:* Это один из инструментов безопасности. Всегда доверяйте своей интуиции."""
+
+        return message
+
     def _truncate_smartly(self, text: str) -> str:
-        """
-        Intelligently truncate text to fit Telegram's limits.
-        
-        Args:
-            text: Text to truncate
-            
-        Returns:
-            Truncated text
-        """
+        """Intelligently truncate text to fit Telegram's limits."""
         max_length = self.max_message_length - 300  # Leave room for footer
-        
+
         if len(text) <= max_length:
             return text
-        
-        # Try to truncate at a section boundary
-        sections = text.split("\n\n")
+
+        # Find the last complete section that fits
+        sections = text.split('\n\n')
         truncated = ""
-        
+
         for section in sections:
             if len(truncated) + len(section) + 100 < max_length:
                 truncated += section + "\n\n"
             else:
-                # We've reached the limit
-                if "Cautionary Advice" not in truncated:
-                    # Try to include at least the cautionary advice
-                    for s in reversed(sections):
-                        if "Cautionary Advice" in s or "Be mindful" in s:
-                            truncated += "\n\n" + s
-                            break
                 break
-        
-        # Add truncation notice
-        truncated += "\n\n_[Full analysis truncated due to length]_"
-        
+
+        # Always try to include safety reminder
+        if "💡 *Помните:*" not in truncated:
+            truncated += "\n\n💡 *Помните:* доверяйте своей интуиции"
+
         return truncated.strip()
-    
-    def _create_action_keyboard(self, risk_level: str) -> Optional[InlineKeyboardMarkup]:
-        """
-        Create inline keyboard based on risk level.
-        
-        Args:
-            risk_level: The risk level of the analysis
-            
-        Returns:
-            InlineKeyboardMarkup or None
-        """
-        buttons = []
-        
-        # Add safety tips button for medium/high risk
-        if risk_level in ["MEDIUM", "HIGH"]:
-            buttons.append([
-                InlineKeyboardButton("🛡️ Safety Tips", callback_data="show_safety")
-            ])
-        
-        # Add new analysis button
-        buttons.append([
-            InlineKeyboardButton("📸 New Analysis", callback_data="prompt_photo")
-        ])
-        
-        # Add premium button
-        buttons.append([
-            InlineKeyboardButton("💎 Unlock More Features", callback_data="show_premium")
-        ])
-        
-        return InlineKeyboardMarkup(buttons) if buttons else None
-    
-    def _create_fallback_report(
+
+    def _create_enhanced_keyboard(
         self,
-        raw_analysis: str,
-        structured_data: Dict
-    ) -> str:
-        """
-        Create a fallback report if normal formatting fails.
-        
-        Args:
-            raw_analysis: Raw analysis text
-            structured_data: Parsed data
-            
-        Returns:
-            Fallback formatted text
-        """
-        nickname = structured_data.get("nickname", "Subject")
-        risk_level = structured_data.get("risk_level", "MEDIUM")
-        confidence = structured_data.get("confidence_score", 75)
-        
-        risk_emoji = {
-            "HIGH": "🔴",
-            "MEDIUM": "🟡",
-            "LOW": "🟢"
-        }.get(risk_level, "⚪")
-        
-        fallback = f"""
-🎯 *Analysis Complete*
+        risk_level: str,
+        analysis_id: Optional[str] = None
+    ) -> Optional[InlineKeyboardMarkup]:
+        """Create an enhanced inline keyboard with visual indicators."""
+        keyboard_buttons = []
 
-*Subject:* "{nickname}"
-*Risk Level:* {risk_emoji} {risk_level}
-*Confidence:* {confidence}%
+        # Share button if analysis_id provided
+        if analysis_id:
+            keyboard_buttons.append([
+                InlineKeyboardButton(
+                    "📤 Поделиться анализом",
+                    callback_data=f"share:{analysis_id}"
+                )
+            ])
 
-{self._extract_key_points(raw_analysis)}
+        # Safety tips for medium/high risk
+        if risk_level in ["MEDIUM", "HIGH"]:
+            keyboard_buttons.append([
+                InlineKeyboardButton(
+                    "🛡️ Советы по безопасности",
+                    callback_data="show_safety"
+                )
+            ])
 
-💡 *Remember:* This analysis is one tool in your safety toolkit. Always trust your instincts and meet in public places for first dates.
+        # New analysis button
+        keyboard_buttons.append([
+            InlineKeyboardButton(
+                "📸 Новый анализ",
+                callback_data="prompt_photo"
+            )
+        ])
 
-Use /safety for dating safety tips.
-"""
-        
-        return fallback.strip()
-    
+        # Premium features button
+        keyboard_buttons.append([
+            InlineKeyboardButton(
+                "💎 Больше возможностей",
+                callback_data="show_premium"
+            )
+        ])
+
+        return InlineKeyboardMarkup(keyboard_buttons) if keyboard_buttons else None
+
     def _extract_key_points(self, text: str) -> str:
-        """
-        Extract key points from the analysis text.
-        
-        Args:
-            text: Raw analysis text
-            
-        Returns:
-            Key points summary
-        """
+        """Extract key points from the analysis text."""
         key_points = []
-        
-        # Try to extract cautionary advice
-        if "Be mindful of" in text:
-            match = re.search(r'Be mindful of[:\s]+([^•\n]+)', text)
-            if match:
-                key_points.append(f"• Be mindful of {match.group(1).strip()}")
-        
-        if "Watch for" in text:
-            match = re.search(r'Watch for[:\s]+([^•\n]+)', text)
-            if match:
-                key_points.append(f"• Watch for {match.group(1).strip()}")
-        
-        if "likely adept" in text:
-            match = re.search(r'likely adept[:\s]+([^•\n]+)', text)
-            if match:
-                key_points.append(f"• May be adept at {match.group(1).strip()}")
-        
-        if key_points:
-            return "*Key Observations:*\n" + "\n".join(key_points)
-        
-        # Fallback: extract first few lines
+
+        # Look for key phrases in Russian
+        key_phrases = [
+            "Будьте осторожны",
+            "Обратите внимание",
+            "Остерегайтесь",
+            "Может проявлять",
+            "Склонен к",
+            "Характерно",
+            "Важно помнить"
+        ]
+
         lines = text.split('\n')
-        summary_lines = []
-        for line in lines[:10]:
-            line = line.strip()
-            if line and not line.startswith('#') and len(line) > 20:
-                summary_lines.append(line)
-                if len(summary_lines) >= 3:
+        for line in lines:
+            for phrase in key_phrases:
+                if phrase in line:
+                    # Extract the relevant part
+                    key_points.append('• ' + line.strip())
                     break
-        
-        if summary_lines:
-            return "*Analysis Summary:*\n" + "\n".join(summary_lines[:3])
-        
-        return "*Analysis completed.* Please review the risk assessment above."
+
+            if len(key_points) >= 5:
+                break
+
+        if key_points:
+            return "*Ключевые моменты:*\n" + '\n'.join(key_points)
+
+        return ""
 
 
 # Create singleton instance

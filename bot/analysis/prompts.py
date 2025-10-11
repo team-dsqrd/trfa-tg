@@ -3,31 +3,58 @@ System prompts for facial analysis.
 """
 
 from pathlib import Path
+from typing import Dict, Optional
 import structlog
 
 logger = structlog.get_logger()
 
+# Cache for loaded prompts to avoid re-reading files
+_prompt_cache: Dict[str, str] = {}
 
-def load_system_prompt() -> str:
+
+def load_system_prompt(language: str = 'ru') -> str:
     """
-    Load the system prompt from bot.md file.
-    
+    Load the system prompt for the specified language.
+
+    Args:
+        language: Language code ('en', 'ru', 'uk')
+
     Returns:
-        The system prompt string
+        The system prompt string in the specified language
     """
-    prompt_file = Path(__file__).parent.parent.parent / "bot.md"
-    
+    # Check cache first
+    if language in _prompt_cache:
+        logger.debug(f"Using cached prompt for language: {language}")
+        return _prompt_cache[language]
+
+    # Map language codes to prompt files
+    language_to_file = {
+        'en': 'bot.md',
+        'ru': 'bot_RU.md',
+        'uk': 'bot_UK.md'
+    }
+
+    # Get the appropriate filename or default to English
+    prompt_filename = language_to_file.get(language, 'bot.md')
+    prompt_file = Path(__file__).parent.parent.parent / prompt_filename
+
     try:
         if prompt_file.exists():
             with open(prompt_file, 'r', encoding='utf-8') as f:
                 prompt = f.read()
-                logger.info("System prompt loaded from bot.md")
+                logger.info(f"System prompt loaded from {prompt_filename} for language: {language}")
+                _prompt_cache[language] = prompt
                 return prompt
+        else:
+            # If language-specific file doesn't exist, fall back to English
+            if language != 'en':
+                logger.warning(f"Language-specific prompt not found for {language}, falling back to English")
+                return load_system_prompt('en')
     except Exception as e:
-        logger.error("Failed to load bot.md", error=str(e))
-    
+        logger.error(f"Failed to load {prompt_filename}", error=str(e))
+
     # Fallback to embedded prompt if file not found
-    logger.warning("Using embedded system prompt")
+    logger.warning("Using embedded fallback system prompt")
     return FALLBACK_SYSTEM_PROMPT
 
 
