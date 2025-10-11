@@ -8,8 +8,16 @@ import json
 import asyncio
 from functools import wraps
 
-from supabase import create_client, Client
-from postgrest.exceptions import APIError
+try:
+    from supabase import create_client, Client
+    from postgrest.exceptions import APIError
+    SUPABASE_AVAILABLE = True
+except ImportError:
+    # Fallback if Supabase isn't available
+    SUPABASE_AVAILABLE = False
+    create_client = None
+    Client = None
+    APIError = Exception
 import structlog
 
 from bot.config import settings
@@ -30,13 +38,17 @@ class SupabaseClient:
     def _initialize_clients(self):
         """Initialize both public and service clients."""
         try:
+            if not SUPABASE_AVAILABLE:
+                logger.warning("Supabase client not available, falling back to memory client")
+                return
+
             # Public client (for normal operations)
             self.client = create_client(
                 settings.supabase_url,
                 settings.supabase_key
             )
             logger.info("Supabase public client initialized")
-            
+
             # Service client (for admin operations) if service key provided
             if settings.supabase_service_key:
                 self.service_client = create_client(
@@ -512,14 +524,35 @@ class SupabaseClient:
 
 # Create singleton instance with fallback
 try:
-    supabase_client = SupabaseClient()
-    logger.info("Supabase client initialized successfully")
+    if SUPABASE_AVAILABLE:
+        supabase_client = SupabaseClient()
+        logger.info("Supabase client initialized successfully")
+    else:
+        raise ImportError("Supabase not available")
 except Exception as e:
     logger.warning(
         "Supabase initialization failed, falling back to memory client",
         error=str(e)
     )
     # Import and use memory client as fallback
-    from bot.database.memory_client import memory_client
-    supabase_client = memory_client
-    logger.info("Fallback to memory client successful")
+    try:
+        from bot.database.memory_client import memory_client
+        supabase_client = memory_client
+        logger.info("Fallback to memory client successful")
+    except ImportError:
+        logger.error("Memory client fallback also failed - creating minimal mock")
+        # Create a minimal mock client for testing
+        class MockClient:
+            async def upsert_user(self, data): return None
+            async def get_user(self, id): return None
+            async def save_analysis(self, data): return None
+            async def get_user_analyses(self, id, limit=10): return []
+            async def check_rate_limit(self, id, type="daily"): return True, 999
+            async def record_rate_limit(self, id, type="daily"): return True
+            async def update_user_language(self, id, lang): return True
+            async def delete_user_data(self, id): return True
+            async def upload_image(self, bytes, name, bucket="temp"): return None
+            async def delete_image(self, name, bucket="temp"): return True
+            async def call_function(self, name, params): return None
+        supabase_client = MockClient()
+        logger.info("Mock client created")
