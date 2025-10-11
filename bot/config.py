@@ -21,13 +21,13 @@ class Settings(BaseSettings):
     openai_model: str = Field("gpt-4o", env="OPENAI_MODEL")
     openai_max_tokens: int = Field(4000, env="OPENAI_MAX_TOKENS")
     
-    # Supabase Configuration
-    supabase_url: str = Field(..., env="SUPABASE_URL")
-    supabase_key: str = Field(..., env="SUPABASE_KEY")
+    # Supabase Configuration (optional for in-memory deployment)
+    supabase_url: Optional[str] = Field(None, env="SUPABASE_URL")
+    supabase_key: Optional[str] = Field(None, env="SUPABASE_KEY")
     supabase_service_key: Optional[str] = Field(None, env="SUPABASE_SERVICE_KEY")
-    
-    # Database Configuration (Supabase PostgreSQL)
-    database_url: str = Field(..., env="DATABASE_URL")
+
+    # Database Configuration (optional for in-memory deployment)
+    database_url: Optional[str] = Field(None, env="DATABASE_URL")
     database_pool_size: int = Field(20, env="DATABASE_POOL_SIZE")
     database_max_overflow: int = Field(40, env="DATABASE_MAX_OVERFLOW")
     
@@ -40,8 +40,8 @@ class Settings(BaseSettings):
     debug: bool = Field(True, env="DEBUG")
     log_level: str = Field("INFO", env="LOG_LEVEL")
     
-    # Security Settings
-    secret_key: str = Field(..., env="SECRET_KEY")
+    # Security Settings (optional for in-memory deployment)
+    secret_key: Optional[str] = Field(None, env="SECRET_KEY")
     allowed_hosts: list[str] = Field(["localhost"], env="ALLOWED_HOSTS")
     
     # Rate Limiting
