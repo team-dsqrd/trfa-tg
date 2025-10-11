@@ -14,7 +14,6 @@ import time
 
 import sentry_sdk
 from sentry_sdk.integrations.asyncio import AsyncioIntegration
-from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from telegram import Update, Bot
 from telegram.error import Conflict, TelegramError
 from telegram.ext import (
@@ -75,7 +74,6 @@ def configure_sentry():
             environment=settings.sentry_environment,
             integrations=[
                 AsyncioIntegration(),
-                SqlalchemyIntegration(),
             ],
             traces_sample_rate=0.1 if settings.is_production else 1.0,
             profiles_sample_rate=0.1 if settings.is_production else 1.0,
