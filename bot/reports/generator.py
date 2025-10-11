@@ -533,7 +533,19 @@ class ReportGenerator:
         # Keyword sections: require keyword at START of line + proper title format
         # Updated to match actual Russian prompt structure from bot_RU.md
         section_keywords = [
-            # New Russian prompt sections (bot_RU.md structure)
+            # Exact new Russian prompt sections (bot_RU.md structure) - markdown format
+            '**краткий физиогномический комментарий:**',
+            '**потенциальные риски и опасные наклонности:**',
+            '**тайные мотивы и скрытые черты:**',
+            '**на что стоит обратить внимание при взаимодействии:**',
+
+            # Same sections without markdown formatting (fallback)
+            'краткий физиогномический комментарий:',
+            'потенциальные риски и опасные наклонности:',
+            'тайные мотивы и скрытые черты:',
+            'на что стоит обратить внимание при взаимодействии:',
+
+            # Partial keyword matching for robustness
             'краткий физиогномический', 'физиогномический комментарий',
             'потенциальные риски', 'риски и опасные', 'опасные наклонности',
             'тайные мотивы', 'мотивы и скрытые', 'скрытые черты',
