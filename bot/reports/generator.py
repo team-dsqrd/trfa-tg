@@ -531,25 +531,61 @@ class ReportGenerator:
             return len(header_text.split()) <= 8 and not header_text.endswith('.')
 
         # Keyword sections: require keyword at START of line + proper title format
+        # Updated to match actual Russian prompt structure from bot_RU.md
         section_keywords = [
+            # New Russian prompt sections (bot_RU.md structure)
+            'краткий физиогномический', 'физиогномический комментарий',
+            'потенциальные риски', 'риски и опасные', 'опасные наклонности',
+            'тайные мотивы', 'мотивы и скрытые', 'скрытые черты',
+            'на что стоит обратить внимание', 'обратить внимание при взаимодействии',
+            'что стоит обратить внимание', 'внимание при взаимодействии',
+
+            # Ukrainian equivalent sections
+            'короткий фізіогномічний', 'потенційні ризики', 'таємні мотиви',
+            'на що варто звернути увагу',
+
+            # Legacy keywords (for backward compatibility)
             'структура лица', 'анализ лица', 'черты лица',
             'глаза и брови', 'область глаз', 'выражение глаз',
             'нос и губы', 'форма носа', 'губы и рот',
             'общее выражение', 'выражение лица', 'мимика',
             'психологические', 'психологический', 'поведенческие',
-            'риски и', 'потенциальные риски', 'предостережения',
+            'риски и', 'предостережения',
             'советы и', 'рекомендации', 'заключение'
         ]
 
+        # Check for keyword matches with debug logging
+        matched_keywords = []
         for keyword in section_keywords:
             if line_lower.startswith(keyword):
+                matched_keywords.append(keyword)
                 remaining_text = line_stripped[len(keyword):].strip()
                 # Should have some additional text but not be too long (title-like)
                 if 5 <= len(remaining_text) <= 50:
+                    logger.info(
+                        "Section header detected (with text)",
+                        line=line_stripped[:100],
+                        keyword=keyword,
+                        remaining_text=remaining_text
+                    )
                     return True
                 # Or be exactly the keyword (standalone section title)
                 elif len(remaining_text) == 0:
+                    logger.info(
+                        "Section header detected (standalone)",
+                        line=line_stripped[:100],
+                        keyword=keyword
+                    )
                     return True
+
+        # Log failed detection attempts for lines that might look like headers
+        if len(line_stripped) > 10 and len(line_stripped) < 100:
+            logger.debug(
+                "Section header detection failed",
+                line=line_stripped[:100],
+                line_length=len(line_stripped),
+                matched_keywords=matched_keywords if matched_keywords else "none"
+            )
 
         return False
 
