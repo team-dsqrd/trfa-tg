@@ -319,7 +319,8 @@ class PaymentService:
     async def detect_user_country(
         self,
         telegram_id: int,
-        language_code: Optional[str] = None
+        language_code: Optional[str] = None,
+        force_redetect: bool = False
     ) -> str:
         """
         Detect user's country for geo-based pricing.
@@ -327,6 +328,7 @@ class PaymentService:
         Args:
             telegram_id: Telegram user ID
             language_code: User's language code from Telegram
+            force_redetect: Force re-detection even if country is already set
 
         Returns:
             ISO 2-letter country code
@@ -335,30 +337,59 @@ class PaymentService:
         language_to_country = {
             "ru": "RU",  # Russian -> Russia
             "uk": "UA",  # Ukrainian -> Ukraine
+            "be": "UA",  # Belarusian -> Ukraine (similar market)
+            "kk": "RU",  # Kazakh -> Russia (similar market)
             "en": "US",  # English -> USA (default)
+            "de": "US",  # German -> USA (default tier)
+            "fr": "US",  # French -> USA (default tier)
+            "es": "US",  # Spanish -> USA (default tier)
         }
 
-        # First, check if user already has country set
+        # If language code provided, use it for detection
+        if language_code:
+            detected_country = language_to_country.get(language_code, "US")
+
+            # Check if we should use cached country or detect fresh
+            if not force_redetect:
+                try:
+                    user = await supabase_client.get_user(telegram_id)
+                    if user and user.get("country_code"):
+                        # Only return cached if it matches what we would detect
+                        cached_country = user["country_code"]
+                        if cached_country == detected_country:
+                            return cached_country
+                        # If cached differs from detected, update it
+                except:
+                    pass
+
+            # Save newly detected country
+            try:
+                supabase_client.client.table("users").update({
+                    "country_code": detected_country
+                }).eq("telegram_id", telegram_id).execute()
+
+                logger.info(
+                    "Country detected and saved",
+                    telegram_id=telegram_id,
+                    language_code=language_code,
+                    detected_country=detected_country
+                )
+            except Exception as e:
+                logger.warning(
+                    "Failed to save detected country",
+                    telegram_id=telegram_id,
+                    error=str(e)
+                )
+
+            return detected_country
+
+        # No language code provided, check cached or default
         try:
             user = await supabase_client.get_user(telegram_id)
             if user and user.get("country_code"):
                 return user["country_code"]
         except:
             pass
-
-        # Use language code as hint
-        if language_code:
-            country = language_to_country.get(language_code, "US")
-
-            # Save detected country
-            try:
-                await supabase_client.client.table("users").update({
-                    "country_code": country
-                }).eq("telegram_id", telegram_id).execute()
-            except:
-                pass
-
-            return country
 
         return "US"  # Default to US pricing
 
