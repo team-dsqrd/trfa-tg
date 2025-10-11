@@ -2,6 +2,7 @@
 python-telegram-bot[webhooks]==20.7
 openai==1.10.0
 python-dotenv==1.0.0
+nest-asyncio==1.6.0  # For handling nested event loops in webhook mode
 
 # Image processing
 Pillow==10.2.0
