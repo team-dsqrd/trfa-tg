@@ -12,8 +12,8 @@ numpy==1.26.3
 SQLAlchemy==2.0.25
 asyncpg==0.29.0
 alembic==1.13.1
-supabase==2.2.0
-postgrest==0.13.0
+supabase==2.11.1
+postgrest==0.17.5
 dj-database-url==2.1.0  # For parsing Heroku DATABASE_URL
 
 # Caching and rate limiting
