@@ -10,7 +10,7 @@ numpy==1.26.3
 mediapipe==0.10.9  # Face detection and analysis
 
 # Database (now with Supabase for paid tier)
-supabase==2.2.0  # Supabase Python client compatible with current dependencies
+supabase>=2.8.0  # Supabase Python client - latest version for compatibility
 SQLAlchemy==2.0.25
 asyncpg==0.29.0
 alembic==1.13.1
