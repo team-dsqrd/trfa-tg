@@ -232,10 +232,10 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await processing_msg.edit_text(error_message, parse_mode='Markdown')
             return
         
-        # Stage 3: GPT-4V Analysis - FORCE RUSSIAN
+        # Stage 3: GPT-4o Analysis - FORCE RUSSIAN
         stage_start = time.time()
         request_logger.info(
-            "Stage 3: Starting GPT-4V analysis (Russian forced)",
+            "Stage 3: Starting GPT-4o analysis (Russian forced)",
             user_language=user_lang,
             analysis_language='ru',
             prompt_file='bot_RU.md'
@@ -249,7 +249,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
         request_logger.info(
-            "GPT-4V analysis complete",
+            "GPT-4o analysis complete",
             success=analysis_result["success"],
             model_used=analysis_result.get("model_used"),
             language_used=user_lang,
@@ -345,19 +345,20 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # Generate report with analysis ID for sharing
         stage_start = time.time()
-        request_logger.info("Stage 6: Generating report")
+        request_logger.info("Stage 6: Generating report (multi-message format)")
 
         analysis_id = saved_analysis.get("id") if saved_analysis else None
-        report = await report_generator.format_telegram_message(
+
+        # Use the new multi-message format
+        messages = await report_generator.format_telegram_messages(
             translated_analysis,
             analysis_result["structured_data"],
             analysis_id=analysis_id
         )
 
         request_logger.info(
-            "Report generated",
-            report_length=len(report["text"]),
-            has_keyboard=report.get("keyboard") is not None,
+            "Reports generated",
+            message_count=len(messages),
             has_share_button=analysis_id is not None,
             duration_ms=int((time.time() - stage_start) * 1000)
         )
@@ -371,32 +372,41 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Delete processing message
         await processing_msg.delete()
 
-        # Send the analysis report
-        await message.reply_text(
-            report["text"],
-            parse_mode='Markdown',
-            reply_markup=report.get("keyboard")
-        )
+        # Send analysis as multiple messages with small delay
+        request_logger.info(f"Sending {len(messages)} messages")
 
-        # If high risk, send safety reminder
-        if analysis_result["structured_data"].get("risk_level") == "HIGH":
-            safety_reminder = (
-                "⚠️ **Safety Reminder:**\n\n"
-                "• Trust your instincts\n"
-                "• Meet in public places\n"
-                "• Tell a friend your plans\n"
-                "• Video chat first\n\n"
-                "Your safety is the priority. Use /safety for more tips."
-            )
+        for i, msg in enumerate(messages):
+            try:
+                # Check if this is the last message (which should have the keyboard)
+                if i == len(messages) - 1 and msg.get("keyboard"):
+                    await message.reply_text(
+                        msg["text"],
+                        parse_mode='Markdown',
+                        reply_markup=msg.get("keyboard")
+                    )
+                else:
+                    await message.reply_text(
+                        msg["text"],
+                        parse_mode='Markdown'
+                    )
 
-            # Translate safety reminder if needed
-            if user_lang != 'en':
-                safety_reminder = await translator.translate(safety_reminder, user_lang)
+                request_logger.info(
+                    f"Sent message {i+1}/{len(messages)}",
+                    message_type=msg.get("type", "unknown"),
+                    message_length=len(msg["text"])
+                )
 
-            await message.reply_text(
-                safety_reminder,
-                parse_mode='Markdown'
-            )
+                # Add small delay between messages (except for the last one)
+                if i < len(messages) - 1:
+                    await asyncio.sleep(0.5)
+
+            except Exception as send_error:
+                request_logger.error(
+                    f"Failed to send message {i+1}/{len(messages)}",
+                    error=str(send_error),
+                    message_type=msg.get("type", "unknown")
+                )
+                # Continue sending other messages even if one fails
 
         # Log successful completion
         total_duration = time.time() - start_time

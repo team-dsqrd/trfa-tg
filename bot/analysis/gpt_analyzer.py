@@ -1,16 +1,13 @@
 """
-ChatGPT integration for facial analysis using GPT-4 Vision with enhanced error handling and retry logic.
+ChatGPT integration for facial analysis using GPT-4o with enhanced error handling and retry logic.
 """
 
-import base64
 import json
 import time
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 import structlog
 from openai import AsyncOpenAI, RateLimitError, APIError, APIConnectionError, APITimeoutError
-from PIL import Image
-import io
 
 from bot.config import settings
 from bot.analysis.prompts import load_system_prompt
@@ -24,13 +21,25 @@ logger = structlog.get_logger()
 
 
 class GPTAnalyzer:
-    """Handles facial analysis using OpenAI's GPT-4 Vision API."""
+    """Handles facial analysis using OpenAI's GPT-4o text-only API with facial feature extraction."""
     
     def __init__(self):
         """Initialize the GPT analyzer with OpenAI client."""
         self.client = AsyncOpenAI(api_key=settings.openai_api_key)
         self.model = settings.openai_model
         self.max_tokens = settings.openai_max_tokens
+
+        # Validate that only text-only models are used (no vision models)
+        allowed_models = ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"]
+        vision_models = ["gpt-4-vision-preview", "gpt-4-turbo-vision", "gpt-4-vision"]
+
+        if self.model in vision_models:
+            raise ValueError(f"Vision model '{self.model}' is not allowed. This system uses text-only analysis with facial feature extraction. Use one of: {allowed_models}")
+
+        if self.model not in allowed_models:
+            logger.warning(f"Model '{self.model}' is not in the approved list. Approved models: {allowed_models}")
+
+        logger.info(f"GPT Analyzer initialized with text-only model: {self.model}")
         # System prompt will be loaded per request based on user language
     
     async def analyze_image(
@@ -228,7 +237,7 @@ Please analyze these features for potential behavioral red flags, narcissistic t
 
         except Exception as e:
             request_logger.exception(
-                "Unexpected error in GPT-4V analysis",
+                "Unexpected error in GPT-4o analysis",
                 error=str(e),
                 error_type=type(e).__name__,
                 exc_info=e
@@ -242,42 +251,6 @@ Please analyze these features for potential behavioral red flags, narcissistic t
                 "structured_data": None,
             }
     
-    def _encode_image(self, image_bytes: bytes) -> str:
-        """
-        Encode image to base64 and optionally compress if needed.
-        
-        Args:
-            image_bytes: Raw image bytes
-            
-        Returns:
-            Base64 encoded string
-        """
-        try:
-            # Open image with Pillow to verify and potentially compress
-            img = Image.open(io.BytesIO(image_bytes))
-            
-            # Convert RGBA to RGB if necessary
-            if img.mode == 'RGBA':
-                rgb_img = Image.new('RGB', img.size, (255, 255, 255))
-                rgb_img.paste(img, mask=img.split()[3])
-                img = rgb_img
-            
-            # Resize if image is too large (max 2048px on longest side)
-            max_size = 2048
-            if max(img.size) > max_size:
-                img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-                logger.info("Image resized for API", original_size=img.size)
-            
-            # Save to bytes
-            buffer = io.BytesIO()
-            img.save(buffer, format='JPEG', quality=95, optimize=True)
-            image_bytes = buffer.getvalue()
-            
-        except Exception as e:
-            logger.warning("Image processing failed, using original", error=str(e))
-        
-        # Encode to base64
-        return base64.b64encode(image_bytes).decode('utf-8')
     
     def _parse_analysis(self, analysis_text: str) -> Dict[str, any]:
         """

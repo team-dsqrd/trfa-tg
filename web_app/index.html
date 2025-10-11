@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TheRedFlagApp - Premium Upgrade</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://js.stripe.com/v3/"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <div class="header">
+                <div class="logo">🚨</div>
+                <h1>TheRedFlagApp Premium</h1>
+                <p class="tagline">Advanced AI-powered dating safety analysis</p>
+            </div>
+
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <p>Loading payment options...</p>
+            </div>
+
+            <div id="payment-options" class="payment-options" style="display: none;">
+                <div class="pricing-cards">
+                    <div class="pricing-card monthly">
+                        <div class="badge">Most Popular</div>
+                        <h3>Monthly Premium</h3>
+                        <div class="price">
+                            <span class="currency">$</span>
+                            <span class="amount" id="monthly-price">9.99</span>
+                            <span class="period">/month</span>
+                        </div>
+                        <ul class="features">
+                            <li>✅ Unlimited analyses</li>
+                            <li>✅ Priority processing</li>
+                            <li>✅ Advanced insights</li>
+                            <li>✅ Share unlimited results</li>
+                            <li>✅ Cancel anytime</li>
+                        </ul>
+                        <button class="btn-primary" onclick="selectPlan('monthly')">
+                            Choose Monthly
+                        </button>
+                    </div>
+
+                    <div class="pricing-card single">
+                        <h3>Single Analysis</h3>
+                        <div class="price">
+                            <span class="currency">$</span>
+                            <span class="amount" id="single-price">2.99</span>
+                            <span class="period">once</span>
+                        </div>
+                        <ul class="features">
+                            <li>🔍 One comprehensive analysis</li>
+                            <li>📊 Detailed risk assessment</li>
+                            <li>💡 Behavioral insights</li>
+                            <li>📤 Shareable results</li>
+                        </ul>
+                        <button class="btn-secondary" onclick="selectPlan('single')">
+                            Buy Single Analysis
+                        </button>
+                    </div>
+                </div>
+
+                <div id="payment-methods" class="payment-methods" style="display: none;">
+                    <h3>Choose Payment Method</h3>
+
+                    <!-- Apple Pay (iOS only) -->
+                    <div id="apple-pay-container" class="payment-method" style="display: none;">
+                        <button id="apple-pay-button" class="apple-pay-button">
+                            <span class="apple-pay-logo"></span>
+                            Pay with Apple Pay
+                        </button>
+                    </div>
+
+                    <!-- Google Pay (Android only) -->
+                    <div id="google-pay-container" class="payment-method" style="display: none;">
+                        <div id="google-pay-button"></div>
+                    </div>
+
+                    <!-- Credit Card (Universal) -->
+                    <div id="card-payment" class="payment-method">
+                        <div class="card-header">
+                            <span class="card-icon">💳</span>
+                            <span>Credit/Debit Card</span>
+                        </div>
+                        <div id="card-element" class="card-input">
+                            <!-- Stripe Elements will mount here -->
+                        </div>
+                        <button id="card-pay-button" class="btn-primary" disabled>
+                            Pay with Card
+                        </button>
+                    </div>
+
+                    <!-- Telegram Stars (Fallback) -->
+                    <div id="telegram-stars" class="payment-method">
+                        <button class="telegram-stars-button" onclick="payWithTelegramStars()">
+                            ⭐ Pay with Telegram Stars
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="processing" class="processing" style="display: none;">
+                <div class="processing-animation">
+                    <div class="circle"></div>
+                    <div class="circle"></div>
+                    <div class="circle"></div>
+                </div>
+                <h3>Processing Payment...</h3>
+                <p>Please don't close this window</p>
+            </div>
+
+            <div id="success" class="success" style="display: none;">
+                <div class="success-icon">✅</div>
+                <h3>Payment Successful!</h3>
+                <p>Your premium access is now active</p>
+                <button class="btn-primary" onclick="closeMiniApp()">
+                    Return to Bot
+                </button>
+            </div>
+
+            <div id="error" class="error" style="display: none;">
+                <div class="error-icon">❌</div>
+                <h3>Payment Failed</h3>
+                <p id="error-message">Something went wrong. Please try again.</p>
+                <button class="btn-secondary" onclick="retryPayment()">
+                    Try Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="payment.js"></script>
+</body>
+</html>

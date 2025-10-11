@@ -248,7 +248,7 @@ class SharingService:
 
         if include_cta:
             message += (
-                "━━━━━━━━━━━━━━━━━━\n"
+                "──────────────────\n"
                 "🚨 **Try TheRedFlagApp NOW!**\n"
                 "Get your first analysis FREE!\n\n"
                 f"👉 {share_link}\n\n"

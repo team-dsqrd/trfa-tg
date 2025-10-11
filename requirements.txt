@@ -26,6 +26,10 @@ uvicorn[standard]==0.27.0
 httpx>=0.24.0,<0.25.0
 gunicorn==21.2.0  # Production WSGI server for Heroku
 
+# Web App server
+flask==3.0.0
+flask-cors==4.0.0
+
 # Monitoring and logging
 sentry-sdk==1.39.1
 structlog==24.1.0

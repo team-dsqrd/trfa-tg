@@ -1,0 +1,412 @@
+/* Telegram Web App Styles */
+:root {
+    --tg-theme-bg-color: #ffffff;
+    --tg-theme-text-color: #000000;
+    --tg-theme-hint-color: #999999;
+    --tg-theme-link-color: #2481cc;
+    --tg-theme-button-color: #2481cc;
+    --tg-theme-button-text-color: #ffffff;
+    --tg-theme-secondary-bg-color: #f1f1f1;
+
+    /* Custom colors */
+    --primary-color: #e74c3c;
+    --secondary-color: #3498db;
+    --success-color: #27ae60;
+    --warning-color: #f39c12;
+    --error-color: #e74c3c;
+    --text-light: #7f8c8d;
+    --border-color: #ecf0f1;
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+    --border-radius: 12px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--tg-theme-bg-color);
+    color: var(--tg-theme-text-color);
+    line-height: 1.6;
+    padding: 0;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+.container {
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 20px;
+    min-height: 100vh;
+}
+
+/* Header */
+.header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.logo {
+    font-size: 48px;
+    margin-bottom: 10px;
+}
+
+.header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--primary-color);
+    margin-bottom: 8px;
+}
+
+.tagline {
+    color: var(--text-light);
+    font-size: 16px;
+    margin-bottom: 0;
+}
+
+/* Loading */
+.loading {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid var(--border-color);
+    border-top: 4px solid var(--primary-color);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 20px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Pricing Cards */
+.pricing-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.pricing-card {
+    background: white;
+    border: 2px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 24px;
+    position: relative;
+    box-shadow: var(--shadow);
+    transition: all 0.3s ease;
+}
+
+.pricing-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.pricing-card.monthly {
+    border-color: var(--primary-color);
+    background: linear-gradient(135deg, #fff 0%, #fff5f5 100%);
+}
+
+.badge {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--primary-color);
+    color: white;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.pricing-card h3 {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    text-align: center;
+}
+
+.price {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.currency {
+    font-size: 20px;
+    font-weight: 600;
+    vertical-align: top;
+}
+
+.amount {
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--primary-color);
+}
+
+.period {
+    font-size: 16px;
+    color: var(--text-light);
+    font-weight: 500;
+}
+
+.features {
+    list-style: none;
+    margin-bottom: 24px;
+}
+
+.features li {
+    padding: 8px 0;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+}
+
+.features li:before {
+    content: '';
+    margin-right: 12px;
+}
+
+/* Buttons */
+.btn-primary, .btn-secondary {
+    width: 100%;
+    padding: 16px 24px;
+    border: none;
+    border-radius: var(--border-radius);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+}
+
+.btn-primary {
+    background: var(--primary-color);
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #c0392b;
+    transform: translateY(-1px);
+}
+
+.btn-primary:disabled {
+    background: var(--text-light);
+    cursor: not-allowed;
+    transform: none;
+}
+
+.btn-secondary {
+    background: white;
+    color: var(--primary-color);
+    border: 2px solid var(--primary-color);
+}
+
+.btn-secondary:hover {
+    background: var(--primary-color);
+    color: white;
+}
+
+/* Payment Methods */
+.payment-methods {
+    margin-top: 30px;
+}
+
+.payment-methods h3 {
+    text-align: center;
+    margin-bottom: 24px;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.payment-method {
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+}
+
+/* Apple Pay */
+.apple-pay-button {
+    width: 100%;
+    height: 48px;
+    background: #000;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.apple-pay-logo:before {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    background: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHZpZXdCb3g9IjAgMCAyMCAyMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEzLjc1IDEwQzEzLjc1IDkuMzA5NjQgMTQuMzA5NiA4Ljc1IDE1IDguNzVIMTZDMTYuNjkwNCA4Ljc1IDE3LjI1IDkuMzA5NjQgMTcuMjUgMTBWMTFDMTcuMjUgMTEuNjkwNCAxNi42OTA0IDEyLjI1IDE2IDEyLjI1SDE1QzE0LjMwOTYgMTIuMjUgMTMuNzUgMTEuNjkwNCAxMy43NSAxMVYxMFoiIGZpbGw9IndoaXRlIi8+CjwvcGF0aD4KPC9zdmc+') no-repeat center;
+}
+
+/* Google Pay */
+#google-pay-button {
+    width: 100%;
+    height: 48px;
+}
+
+/* Card Payment */
+.card-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 16px;
+    font-weight: 600;
+}
+
+.card-icon {
+    margin-right: 8px;
+    font-size: 18px;
+}
+
+.card-input {
+    margin-bottom: 16px;
+    padding: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: #f8f9fa;
+}
+
+/* Telegram Stars */
+.telegram-stars-button {
+    width: 100%;
+    height: 48px;
+    background: linear-gradient(45deg, #3390ec, #5ca7f2);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Processing */
+.processing {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.processing-animation {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+}
+
+.circle {
+    width: 12px;
+    height: 12px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    margin: 0 4px;
+    animation: bounce 1.4s ease-in-out both infinite;
+}
+
+.circle:nth-child(1) { animation-delay: -0.32s; }
+.circle:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes bounce {
+    0%, 80%, 100% {
+        transform: scale(0);
+    }
+    40% {
+        transform: scale(1);
+    }
+}
+
+/* Success & Error */
+.success, .error {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.success-icon, .error-icon {
+    font-size: 64px;
+    margin-bottom: 20px;
+}
+
+.success h3 {
+    color: var(--success-color);
+    margin-bottom: 12px;
+}
+
+.error h3 {
+    color: var(--error-color);
+    margin-bottom: 12px;
+}
+
+/* Responsive */
+@media (min-width: 480px) {
+    .container {
+        max-width: 400px;
+        padding: 24px;
+    }
+
+    .pricing-cards {
+        flex-direction: row;
+    }
+
+    .pricing-card {
+        flex: 1;
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --tg-theme-bg-color: #1a1a1a;
+        --tg-theme-text-color: #ffffff;
+        --tg-theme-hint-color: #999999;
+        --tg-theme-secondary-bg-color: #2c2c2c;
+        --border-color: #333333;
+    }
+
+    .pricing-card {
+        background: #2c2c2c;
+        border-color: #333333;
+    }
+
+    .pricing-card.monthly {
+        background: linear-gradient(135deg, #2c2c2c 0%, #331e1e 100%);
+    }
+
+    .payment-method {
+        background: #2c2c2c;
+        border-color: #333333;
+    }
+
+    .card-input {
+        background: #1a1a1a;
+        border-color: #333333;
+    }
+}
