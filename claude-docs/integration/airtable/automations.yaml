@@ -1,0 +1,100 @@
+# Airtable Automations for Documentation Management
+
+automations:
+  - name: "New Documentation File Added"
+    trigger:
+      type: "record_created"
+      table: "Documentation Files"
+    actions:
+      - type: "send_notification"
+        to: "team_channel"
+        message: "New documentation file added: {{File Name}}"
+      
+      - type: "update_record"
+        field: "Status"
+        value: "Draft"
+  
+  - name: "Documentation Ready for Review"
+    trigger:
+      type: "record_updated"
+      table: "Documentation Files"
+      conditions:
+        - field: "Status"
+          value: "In Review"
+    actions:
+      - type: "send_email"
+        to: "{{Owner}}"
+        subject: "Documentation ready for review"
+        body: "{{File Name}} is ready for your review"
+      
+      - type: "create_record"
+        table: "Change Requests"
+        fields:
+          Title: "Review: {{File Name}}"
+          Priority: "High"
+  
+  - name: "Documentation Published"
+    trigger:
+      type: "record_updated"
+      table: "Documentation Files"
+      conditions:
+        - field: "Status"
+          value: "Published"
+    actions:
+      - type: "update_record"
+        field: "Last Updated"
+        value: "{{NOW}}"
+      
+      - type: "send_notification"
+        to: "team_channel"
+        message: "📚 Documentation published: {{File Name}}"
+  
+  - name: "Weekly Usage Report"
+    trigger:
+      type: "scheduled"
+      schedule: "0 9 * * MON"  # Every Monday at 9 AM
+    actions:
+      - type: "run_script"
+        script: |
+          // Generate weekly usage report
+          const metrics = await base('Usage Metrics').select({
+            filterByFormula: "IS_AFTER({Week}, DATEADD(TODAY(), -7, 'days'))"
+          }).all();
+          
+          // Send report
+          await sendEmail({
+            to: 'team@example.com',
+            subject: 'Weekly Documentation Usage Report',
+            body: generateReport(metrics)
+          });
+  
+  - name: "Deprecated Documentation Alert"
+    trigger:
+      type: "record_updated"
+      table: "Documentation Files"
+      conditions:
+        - field: "Status"
+          value: "Deprecated"
+    actions:
+      - type: "send_notification"
+        to: "team_channel"
+        message: "⚠️ Documentation deprecated: {{File Name}}. Please update references."
+      
+      - type: "create_todo"
+        assignee: "{{Owner}}"
+        title: "Archive deprecated documentation: {{File Name}}"
+
+notification_channels:
+  team_channel:
+    type: "slack"
+    webhook_url: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+    channel: "#documentation"
+  
+  email:
+    type: "email"
+    from: "docs@example.com"
+    smtp:
+      host: "smtp.example.com"
+      port: 587
+      secure: true
+

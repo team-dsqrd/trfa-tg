@@ -1,0 +1,105 @@
+# Alert rules for TheRedFlagApp monitoring
+
+groups:
+  - name: bot_alerts
+    interval: 30s
+    rules:
+      # Bot health alerts
+      - alert: BotDown
+        expr: up{job="bot"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Bot is down"
+          description: "TheRedFlagApp bot has been down for more than 2 minutes."
+
+      # High error rate
+      - alert: HighErrorRate
+        expr: rate(bot_errors_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is above 5% for the last 5 minutes."
+
+      # OpenAI API failures
+      - alert: OpenAIAPIFailures
+        expr: rate(openai_api_failures_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OpenAI API failures"
+          description: "OpenAI API is failing more than 10% of requests."
+
+      # Database connection issues
+      - alert: DatabaseDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database is down"
+          description: "PostgreSQL database has been down for more than 1 minute."
+
+      # Redis down (warning only as it's optional)
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis is down"
+          description: "Redis cache has been down for more than 5 minutes."
+
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is above 90% for the last 5 minutes."
+
+      # High CPU usage
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage is above 80% for the last 5 minutes."
+
+      # Disk space low
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low disk space"
+          description: "Less than 10% disk space remaining."
+
+      # Image processing slow
+      - alert: SlowImageProcessing
+        expr: histogram_quantile(0.95, rate(image_processing_duration_seconds_bucket[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow image processing"
+          description: "95th percentile of image processing time is above 10 seconds."
+
+      # Rate limiting triggered frequently
+      - alert: FrequentRateLimiting
+        expr: rate(rate_limit_exceeded_total[5m]) > 0.2
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Frequent rate limiting"
+          description: "Rate limiting is being triggered frequently, consider adjusting limits."

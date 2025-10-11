@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "figma-yjhccf": {
+      "url": "https://mcp.composio.dev/composio/server/62e65d31-9d84-4e02-b140-35c26b1cede8/mcp?include_composio_helper_actions=true&agent=cursor"
+    },
+    "composio-figma": {
+      "command": "npx",
+      "args": [
+        "@composio/mcp@latest",
+        "start",
+        "figma-server"
+      ]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--isolated",
+        "--storage-state={path/to/storage.json}"
+      ]
+    },
+    "shadcn-ui": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "@jpisnice/shadcn-ui-mcp-server"
+      ]
+    }
+  }
+}

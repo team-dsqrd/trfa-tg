@@ -1,0 +1,106 @@
+# Cursor IDE Rules - Auto-loading Documentation
+
+## Context Loading Strategy
+
+When working on a task, automatically load relevant CLAUDE documentation:
+
+### Always Load
+- `claude-docs/CLAUDE_CORE.md` - Universal principles
+
+### Load Based on File Type
+
+**Backend Files** (.ts, .js in /backend, /api, /services):
+- `claude-docs/domain/CLAUDE_BACKEND.md`
+- `claude-docs/domain/CLAUDE_API.md`
+- `claude-docs/cross-cutting/CLAUDE_SECURITY.md`
+
+**Frontend Files** (.tsx, .jsx, .vue):
+- `claude-docs/domain/CLAUDE_FRONTEND.md`
+- `claude-docs/design/CLAUDE_DESIGN_SYSTEM.md`
+- `claude-docs/design/CLAUDE_ACCESSIBILITY.md`
+
+**Test Files** (*.test.ts, *.spec.ts):
+- `claude-docs/domain/CLAUDE_TESTING.md`
+
+**Infrastructure Files** (Dockerfile, k8s/*, terraform/*):
+- `claude-docs/domain/CLAUDE_DEVOPS.md`
+- `claude-docs/cross-cutting/CLAUDE_MONITORING.md`
+
+**Database Files** (migrations/*, *.sql):
+- `claude-docs/domain/CLAUDE_DATA.md`
+
+**ML Files** (models/*, *.py with ML imports):
+- `claude-docs/domain/CLAUDE_ML.md`
+- `claude-docs/domain/CLAUDE_DATA.md`
+
+### Load Based on Task
+
+**New Feature**:
+- `claude-docs/workflows/CLAUDE_DEVELOPMENT.md`
+- Relevant domain file(s)
+
+**Code Review**:
+- `claude-docs/workflows/CLAUDE_REVIEW.md`
+- `claude-docs/cross-cutting/CLAUDE_STANDARDS.md`
+
+**Bug Fix**:
+- `claude-docs/cross-cutting/CLAUDE_PATTERNS.md`
+- Relevant domain file
+
+**Deployment**:
+- `claude-docs/workflows/CLAUDE_DEPLOYMENT.md`
+- `claude-docs/domain/CLAUDE_DEVOPS.md`
+
+**Incident Response**:
+- `claude-docs/workflows/CLAUDE_INCIDENT.md`
+- `claude-docs/cross-cutting/CLAUDE_MONITORING.md`
+
+## Code Quality Standards
+
+### TypeScript/JavaScript
+- Use explicit types, avoid `any`
+- Prefer `const` over `let`, never `var`
+- Use arrow functions for callbacks
+- Async/await over promises
+- Destructuring where appropriate
+
+### Naming Conventions
+- Files: kebab-case
+- Classes: PascalCase
+- Functions/Variables: camelCase
+- Constants: SCREAMING_SNAKE_CASE
+- Booleans: is/has/can prefix
+
+### Testing
+- Minimum 85% coverage
+- Unit tests for business logic
+- Integration tests for API endpoints
+- E2E tests for critical user journeys
+
+### Security
+- Never commit secrets
+- Always validate user input
+- Use parameterized queries
+- Implement rate limiting
+- Follow OWASP guidelines
+
+### Performance
+- Optimize database queries
+- Use caching where appropriate
+- Lazy load components
+- Code split large bundles
+- Monitor bundle size
+
+## Git Workflow
+- Branch naming: feature/*, bugfix/*, hotfix/*
+- Commit format: type(scope): description
+- Rebase before merging
+- Squash related commits
+- Write descriptive PR descriptions
+
+## Documentation
+- Update README for new features
+- Document complex logic
+- Keep API docs in sync
+- Update changelog
+

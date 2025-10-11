@@ -1,0 +1,130 @@
+{
+  "bases": [
+    {
+      "name": "CLAUDE Documentation Hub",
+      "tables": [
+        {
+          "name": "Documentation Files",
+          "fields": [
+            {
+              "name": "File Name",
+              "type": "singleLineText",
+              "description": "Name of the documentation file"
+            },
+            {
+              "name": "Category",
+              "type": "singleSelect",
+              "options": [
+                "Core",
+                "Domain",
+                "Cross-Cutting",
+                "Design",
+                "Workflows",
+                "Integration",
+                "Meta"
+              ]
+            },
+            {
+              "name": "Path",
+              "type": "singleLineText",
+              "description": "Relative path in repository"
+            },
+            {
+              "name": "Version",
+              "type": "singleLineText",
+              "description": "Current version (e.g., 2.0.0)"
+            },
+            {
+              "name": "Last Updated",
+              "type": "date",
+              "description": "Date of last update"
+            },
+            {
+              "name": "Status",
+              "type": "singleSelect",
+              "options": ["Draft", "In Review", "Published", "Deprecated"]
+            },
+            {
+              "name": "Owner",
+              "type": "singleCollaborator",
+              "description": "Team member responsible"
+            },
+            {
+              "name": "Related Files",
+              "type": "multipleRecordLinks",
+              "linkedTable": "Documentation Files"
+            },
+            {
+              "name": "Description",
+              "type": "longText",
+              "description": "Brief description of file contents"
+            }
+          ]
+        },
+        {
+          "name": "Change Requests",
+          "fields": [
+            {
+              "name": "Title",
+              "type": "singleLineText"
+            },
+            {
+              "name": "Documentation File",
+              "type": "multipleRecordLinks",
+              "linkedTable": "Documentation Files"
+            },
+            {
+              "name": "Requested By",
+              "type": "singleCollaborator"
+            },
+            {
+              "name": "Priority",
+              "type": "singleSelect",
+              "options": ["Low", "Medium", "High", "Critical"]
+            },
+            {
+              "name": "Status",
+              "type": "singleSelect",
+              "options": ["Submitted", "In Progress", "Completed", "Rejected"]
+            },
+            {
+              "name": "Description",
+              "type": "longText"
+            },
+            {
+              "name": "Created Date",
+              "type": "createdTime"
+            }
+          ]
+        },
+        {
+          "name": "Usage Metrics",
+          "fields": [
+            {
+              "name": "Documentation File",
+              "type": "multipleRecordLinks",
+              "linkedTable": "Documentation Files"
+            },
+            {
+              "name": "Week",
+              "type": "date"
+            },
+            {
+              "name": "Views",
+              "type": "number"
+            },
+            {
+              "name": "Unique Users",
+              "type": "number"
+            },
+            {
+              "name": "Average Time",
+              "type": "duration",
+              "description": "Average time spent on page"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

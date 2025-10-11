@@ -1,0 +1,39 @@
+#!/bin/sh
+# Pre-commit hook for code quality checks
+
+echo "Running pre-commit checks..."
+
+# Run linter
+echo "Running linter..."
+npm run lint
+if [ $? -ne 0 ]; then
+  echo "❌ Linting failed. Please fix errors before committing."
+  exit 1
+fi
+
+# Run formatter check
+echo "Checking code format..."
+npm run format:check
+if [ $? -ne 0 ]; then
+  echo "❌ Code formatting issues detected. Run 'npm run format' to fix."
+  exit 1
+fi
+
+# Check for secrets
+echo "Scanning for secrets..."
+git diff --cached --name-only | xargs grep -HnE "(password|secret|api_key|private_key)\s*=\s*['\"]" && {
+  echo "❌ Potential secrets detected in staged files!"
+  exit 1
+}
+
+# Run tests
+echo "Running tests..."
+npm test
+if [ $? -ne 0 ]; then
+  echo "❌ Tests failed. Please fix failing tests before committing."
+  exit 1
+fi
+
+echo "✅ All pre-commit checks passed!"
+exit 0
+
