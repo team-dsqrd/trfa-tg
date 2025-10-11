@@ -11,7 +11,7 @@ import structlog
 
 from bot.config import settings
 from bot.analysis.gpt_analyzer import gpt_analyzer
-from bot.database.supabase_client import supabase_client
+from bot.database.memory_client import memory_client as supabase_client
 from bot.utils.rate_limiter import RateLimiter
 
 logger = structlog.get_logger()

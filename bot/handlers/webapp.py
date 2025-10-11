@@ -11,7 +11,7 @@ import structlog
 
 from bot.config import settings
 from bot.services.payment import payment_service
-from bot.database.supabase_client import supabase_client
+from bot.database.memory_client import memory_client as supabase_client
 from bot.utils.translator import translator
 
 logger = structlog.get_logger()

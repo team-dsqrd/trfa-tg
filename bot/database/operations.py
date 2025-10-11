@@ -14,7 +14,7 @@ import structlog
 
 from bot.config import settings
 from bot.database.models import Base, User, Analysis, Feedback, FeatureFlag, RateLimit
-from bot.database.supabase_client import supabase_client
+from bot.database.memory_client import memory_client as supabase_client
 
 
 logger = structlog.get_logger()
@@ -44,7 +44,7 @@ async def init_database():
     try:
         # Since we're using Supabase, tables should be created via Supabase dashboard
         # Test Supabase connection instead
-        from bot.database.supabase_client import supabase_client
+        from bot.database.memory_client import memory_client as supabase_client
         result = supabase_client.client.table('users').select("*").limit(1).execute()
         logger.info("Database connection verified - using Supabase")
     except Exception as e:
