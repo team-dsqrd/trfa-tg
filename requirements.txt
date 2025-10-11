@@ -7,6 +7,7 @@ python-dotenv==1.0.0
 opencv-python-headless==4.9.0.80  # Use headless version for Heroku compatibility
 Pillow==10.2.0
 numpy==1.26.3
+mediapipe==0.10.9  # Face detection and analysis
 
 # Database (temporarily removed supabase for deployment)
 # SQLAlchemy==2.0.25
