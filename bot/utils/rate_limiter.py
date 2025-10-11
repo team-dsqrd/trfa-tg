@@ -8,7 +8,6 @@ import redis.asyncio as redis
 import structlog
 
 from bot.config import settings
-from bot.database.operations import AsyncSessionLocal, RateLimit
 
 
 logger = structlog.get_logger()
@@ -42,20 +41,21 @@ class RateLimiter:
     ) -> Tuple[bool, int]:
         """
         Check if user has exceeded their rate limit.
-        
+
         Args:
             telegram_id: Telegram user ID
             limit_type: Type of limit to check (hourly, daily)
-            
+
         Returns:
             Tuple of (can_proceed, remaining_requests)
         """
-        # Try Redis first if available
+        # Use Redis if available, otherwise allow all requests for deployment
         if self.redis_client:
             return await self._check_redis_limit(telegram_id, limit_type)
-        
-        # Fall back to database
-        return await self._check_db_limit(telegram_id, limit_type)
+
+        # Without Redis and database, allow all requests
+        logger.info("Rate limiting disabled - no Redis available")
+        return True, 999
     
     async def _check_redis_limit(
         self,
@@ -108,64 +108,6 @@ class RateLimiter:
             # Allow on error
             return True, 1
     
-    async def _check_db_limit(
-        self,
-        telegram_id: int,
-        limit_type: str
-    ) -> Tuple[bool, int]:
-        """
-        Check rate limit using database.
-        
-        Args:
-            telegram_id: Telegram user ID
-            limit_type: Type of limit (hourly, daily)
-            
-        Returns:
-            Tuple of (can_proceed, remaining_requests)
-        """
-        from sqlalchemy import select, and_
-        
-        async with AsyncSessionLocal() as session:
-            try:
-                # Determine limit and window
-                if limit_type == "hourly":
-                    limit = settings.rate_limit_per_user_hourly
-                    window_start = datetime.utcnow() - timedelta(hours=1)
-                else:  # daily
-                    limit = settings.free_analyses_daily
-                    today = datetime.utcnow().date()
-                    window_start = datetime.combine(today, datetime.min.time())
-                
-                # Query rate limit record
-                result = await session.execute(
-                    select(RateLimit)
-                    .where(
-                        and_(
-                            RateLimit.telegram_id == telegram_id,
-                            RateLimit.window_type == limit_type,
-                            RateLimit.window_start >= window_start
-                        )
-                    )
-                )
-                rate_limit = result.scalar_one_or_none()
-                
-                if rate_limit:
-                    remaining = limit - rate_limit.request_count
-                    can_proceed = remaining > 0
-                else:
-                    remaining = limit
-                    can_proceed = True
-                
-                return can_proceed, max(0, remaining)
-                
-            except Exception as e:
-                logger.error(
-                    "Database rate limit check failed",
-                    telegram_id=telegram_id,
-                    error=str(e)
-                )
-                # Allow on error
-                return True, 1
     
     async def record_usage(
         self,
@@ -174,20 +116,21 @@ class RateLimiter:
     ) -> bool:
         """
         Record a usage for rate limiting.
-        
+
         Args:
             telegram_id: Telegram user ID
             limit_type: Type of limit (hourly, daily)
-            
+
         Returns:
             Success status
         """
-        # Try Redis first if available
+        # Use Redis if available, otherwise just log and return success
         if self.redis_client:
             return await self._record_redis_usage(telegram_id, limit_type)
-        
-        # Fall back to database
-        return await self._record_db_usage(telegram_id, limit_type)
+
+        # Without Redis, just log and return success for deployment
+        logger.info("Rate limiting disabled - no Redis available")
+        return True
     
     async def _record_redis_usage(
         self,
@@ -235,86 +178,15 @@ class RateLimiter:
             )
             return False
     
-    async def _record_db_usage(
-        self,
-        telegram_id: int,
-        limit_type: str
-    ) -> bool:
-        """
-        Record usage in database.
-        
-        Args:
-            telegram_id: Telegram user ID
-            limit_type: Type of limit
-            
-        Returns:
-            Success status
-        """
-        from sqlalchemy import select, and_, update
-        
-        async with AsyncSessionLocal() as session:
-            try:
-                # Determine window
-                if limit_type == "hourly":
-                    window_start = datetime.utcnow().replace(
-                        minute=0, second=0, microsecond=0
-                    )
-                else:  # daily
-                    today = datetime.utcnow().date()
-                    window_start = datetime.combine(today, datetime.min.time())
-                
-                # Get or create rate limit record
-                result = await session.execute(
-                    select(RateLimit)
-                    .where(
-                        and_(
-                            RateLimit.telegram_id == telegram_id,
-                            RateLimit.window_type == limit_type,
-                            RateLimit.window_start == window_start
-                        )
-                    )
-                )
-                rate_limit = result.scalar_one_or_none()
-                
-                if rate_limit:
-                    # Update existing record
-                    rate_limit.request_count += 1
-                else:
-                    # Create new record
-                    rate_limit = RateLimit(
-                        telegram_id=telegram_id,
-                        window_start=window_start,
-                        window_type=limit_type,
-                        request_count=1,
-                        created_at=datetime.utcnow()
-                    )
-                    session.add(rate_limit)
-                
-                await session.commit()
-                
-                # Also record hourly if recording daily
-                if limit_type == "daily":
-                    await self._record_db_usage(telegram_id, "hourly")
-                
-                return True
-                
-            except Exception as e:
-                logger.error(
-                    "Failed to record database usage",
-                    telegram_id=telegram_id,
-                    error=str(e)
-                )
-                await session.rollback()
-                return False
     
     async def reset_user_limits(self, telegram_id: int):
         """
         Reset all limits for a user (e.g., after upgrade to premium).
-        
+
         Args:
             telegram_id: Telegram user ID
         """
-        # Clear Redis entries
+        # Clear Redis entries if available
         if self.redis_client:
             try:
                 pattern = f"rate_limit:{telegram_id}:*"
@@ -329,16 +201,5 @@ class RateLimiter:
                         break
             except Exception as e:
                 logger.error("Failed to clear Redis limits", error=str(e))
-        
-        # Clear database entries
-        from sqlalchemy import delete
-        
-        async with AsyncSessionLocal() as session:
-            try:
-                await session.execute(
-                    delete(RateLimit).where(RateLimit.telegram_id == telegram_id)
-                )
-                await session.commit()
-            except Exception as e:
-                logger.error("Failed to clear database limits", error=str(e))
-                await session.rollback()
+        else:
+            logger.info("Rate limiting disabled - no Redis available")
