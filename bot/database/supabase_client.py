@@ -510,5 +510,16 @@ class SupabaseClient:
             )
 
 
-# Create singleton instance
-supabase_client = SupabaseClient()
+# Create singleton instance with fallback
+try:
+    supabase_client = SupabaseClient()
+    logger.info("Supabase client initialized successfully")
+except Exception as e:
+    logger.warning(
+        "Supabase initialization failed, falling back to memory client",
+        error=str(e)
+    )
+    # Import and use memory client as fallback
+    from bot.database.memory_client import memory_client
+    supabase_client = memory_client
+    logger.info("Fallback to memory client successful")
