@@ -45,7 +45,7 @@ from bot.handlers.payments import (
 from bot.handlers.messages import handle_photo, handle_text
 from bot.handlers.callbacks import handle_callback_query
 from bot.handlers.debug import debug_command, test_component_command
-# from bot.database.operations import init_database  # Disabled for deployment
+from bot.database.operations import init_database
 from bot.utils.logging_config import configure_logging
 from bot.monitoring.health_check import health_checker
 from bot.services.sharing import sharing_service
