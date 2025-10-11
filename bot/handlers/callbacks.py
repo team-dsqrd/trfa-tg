@@ -7,7 +7,7 @@ from telegram.ext import ContextTypes
 import structlog
 
 from bot.config import Messages
-from bot.database.memory_client import memory_client as supabase_client
+from bot.database.supabase_client import supabase_client
 from bot.utils.translator import translator
 from bot.locales.messages import MESSAGES, LANGUAGE_FLAGS, LANGUAGE_NAMES
 from bot.services.sharing import sharing_service

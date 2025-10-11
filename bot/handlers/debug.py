@@ -24,7 +24,7 @@ except ImportError:
 from bot.config import settings
 from bot.analysis.image_validator import image_validator
 from bot.analysis.gpt_analyzer import gpt_analyzer
-from bot.database.memory_client import memory_client as supabase_client
+from bot.database.supabase_client import supabase_client
 from bot.utils.rate_limiter import RateLimiter
 
 logger = structlog.get_logger()

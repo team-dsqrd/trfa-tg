@@ -8,7 +8,7 @@ import structlog
 from typing import Dict
 
 from bot.services.payment import payment_service
-from bot.database.memory_client import memory_client as supabase_client
+from bot.database.supabase_client import supabase_client
 from bot.utils.translator import translator
 from bot.locales.messages import MESSAGES
 

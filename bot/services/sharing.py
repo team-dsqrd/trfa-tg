@@ -9,7 +9,7 @@ import random
 import string
 import structlog
 
-from bot.database.memory_client import memory_client as supabase_client
+from bot.database.supabase_client import supabase_client
 from bot.config import settings
 
 

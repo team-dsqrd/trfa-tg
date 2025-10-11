@@ -9,11 +9,12 @@ Pillow==10.2.0
 numpy==1.26.3
 mediapipe==0.10.9  # Face detection and analysis
 
-# Database (temporarily removed supabase for deployment)
-# SQLAlchemy==2.0.25
-# asyncpg==0.29.0
-# alembic==1.13.1
-# dj-database-url==2.1.0  # For parsing Heroku DATABASE_URL
+# Database (now with Supabase for paid tier)
+supabase==2.3.1  # Supabase Python client for production database
+SQLAlchemy==2.0.25
+asyncpg==0.29.0
+alembic==1.13.1
+dj-database-url==2.1.0  # For parsing Heroku DATABASE_URL
 
 # Caching and rate limiting
 redis==5.0.1

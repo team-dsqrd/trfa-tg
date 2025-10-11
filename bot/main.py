@@ -168,15 +168,14 @@ async def post_init(application: Application) -> None:
         else:
             logger.warning("Continuing with degraded components - using in-memory fallbacks")
 
-    # Database initialization disabled for deployment without Supabase
-    # try:
-    #     await init_database()
-    #     logger.info("Database initialized successfully")
-    # except Exception as e:
-    #     logger.error("Database initialization failed", error=str(e))
-    #     if settings.is_production:
-    #         raise
-    logger.info("Using in-memory database for deployment")
+    # Database initialization with Supabase
+    try:
+        await init_database()
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error("Database initialization failed", error=str(e))
+        # Continue with degraded functionality if database fails
+        logger.warning("Continuing with reduced database functionality")
 
     # Set bot commands menu
     try:
