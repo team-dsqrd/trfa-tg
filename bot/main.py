@@ -161,11 +161,12 @@ async def post_init(application: Application) -> None:
             f"Critical components failed: {', '.join(failed_critical)}",
             failed_components=failed_critical
         )
-        if settings.is_production:
-            logger.error("Bot startup aborted due to critical component failures")
+        # For in-memory deployment, only fail on truly critical issues
+        if settings.is_production and 'telegram' in failed_critical:
+            logger.error("Bot startup aborted due to Telegram API failure")
             raise RuntimeError(f"Critical components not healthy: {', '.join(failed_critical)}")
         else:
-            logger.warning("Continuing in development mode despite failures")
+            logger.warning("Continuing with degraded components - using in-memory fallbacks")
 
     # Database initialization disabled for deployment without Supabase
     # try:
@@ -416,9 +417,8 @@ if __name__ == "__main__":
         pass
     
     try:
-        # Use asyncio's event loop directly with nest_asyncio
-        loop = asyncio.get_event_loop()
-        loop.run_until_complete(main())
+        # Use asyncio.run() which is the recommended way for Python 3.7+
+        asyncio.run(main())
     except KeyboardInterrupt:
         logger.info("Bot stopped by user")
     except Exception as e:
