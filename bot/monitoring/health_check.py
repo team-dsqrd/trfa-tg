@@ -191,20 +191,39 @@ class HealthChecker:
     async def _check_face_detection(self) -> Dict[str, Any]:
         """Check face detection capability."""
         try:
-            from bot.analysis.image_validator import image_validator
-            import mediapipe as mp
+            from bot.analysis.image_validator import image_validator, MEDIAPIPE_AVAILABLE
 
-            # Check if MediaPipe face detection is properly initialized
-            if not hasattr(image_validator, 'face_detection') or image_validator.face_detection is None:
+            # Check detection method and status
+            detection_method = getattr(image_validator, 'detection_method', 'unknown')
+
+            if detection_method == "mediapipe":
+                try:
+                    import mediapipe as mp
+                    return {
+                        'status': 'healthy',
+                        'method': 'mediapipe',
+                        'mediapipe_version': mp.__version__,
+                        'note': 'Full MediaPipe face detection available'
+                    }
+                except ImportError:
+                    return {
+                        'status': 'degraded',
+                        'method': 'pil_fallback',
+                        'note': 'Using PIL fallback due to MediaPipe import issues'
+                    }
+            elif detection_method == "pil":
+                return {
+                    'status': 'degraded',
+                    'method': 'pil_fallback',
+                    'note': 'Using PIL fallback - basic face detection only'
+                }
+            else:
                 return {
                     'status': 'unhealthy',
-                    'error': 'MediaPipe face detection not loaded',
+                    'error': 'Face detection not properly initialized',
+                    'method': detection_method
                 }
 
-            return {
-                'status': 'healthy',
-                'mediapipe_version': mp.__version__,
-            }
         except Exception as e:
             return {
                 'status': 'unhealthy',

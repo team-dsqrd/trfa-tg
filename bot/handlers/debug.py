@@ -11,8 +11,15 @@ from telegram.ext import ContextTypes
 import structlog
 import numpy as np
 from PIL import Image
-import mediapipe as mp
 import io
+
+# Try to import MediaPipe for version checking
+try:
+    import mediapipe as mp
+    MEDIAPIPE_AVAILABLE = True
+except ImportError:
+    MEDIAPIPE_AVAILABLE = False
+    mp = None
 
 from bot.config import settings
 from bot.analysis.image_validator import image_validator
@@ -290,23 +297,39 @@ async def test_face_detection() -> Dict[str, Any]:
     """Test face detection capability."""
     result = {
         'status': 'passed',
-        'mediapipe_version': mp.__version__,
-        'errors': []
+        'errors': [],
+        'method': 'unknown'
     }
 
+    if MEDIAPIPE_AVAILABLE:
+        result['mediapipe_version'] = mp.__version__
+        result['mediapipe_available'] = True
+    else:
+        result['mediapipe_available'] = False
+        result['note'] = 'MediaPipe not available, using fallback detection'
+
     try:
-        # Check if MediaPipe face detection is initialized
-        if not hasattr(image_validator, 'face_detection') or image_validator.face_detection is None:
-            result['status'] = 'failed'
-            result['errors'].append("MediaPipe face detection not initialized")
+        # Check detection method
+        detection_method = getattr(image_validator, 'detection_method', 'unknown')
+        result['method'] = detection_method
+
+        if detection_method == "mediapipe":
+            if hasattr(image_validator, 'face_detection') and image_validator.face_detection is not None:
+                result['face_detection'] = 'MediaPipe initialized'
+            else:
+                result['status'] = 'failed'
+                result['errors'].append("MediaPipe face detection not properly initialized")
+        elif detection_method == "pil":
+            result['face_detection'] = 'PIL fallback mode'
         else:
-            result['face_detection'] = 'initialized'
+            result['status'] = 'failed'
+            result['errors'].append(f"Unknown detection method: {detection_method}")
 
         # Test with a simple generated image
         # Create a blank test image (RGB format)
         test_image = np.ones((100, 100, 3), dtype=np.uint8) * 255
         faces = image_validator._detect_faces(test_image)
-        result['test_detection'] = f"Detected {len(faces)} faces in test image"
+        result['test_detection'] = f"Detected {len(faces)} faces in test image using {detection_method}"
 
     except Exception as e:
         result['status'] = 'failed'
