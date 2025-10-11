@@ -63,13 +63,14 @@ class GPTAnalyzer:
         start_time = time.time()
         request_logger = logger.bind(user_id=user_id, language=language, function="analyze_image")
 
-        # FORCE RUSSIAN PROMPT - Always use bot_RU.md regardless of user language
-        system_prompt = load_system_prompt('ru')  # Always load Russian prompt
+        # Load system prompt based on user language
+        system_prompt = load_system_prompt(language)
         request_logger.info(
-            "Loading Russian prompt (forced)",
+            "Loading system prompt",
             requested_language=language,
-            actual_language='ru',
-            prompt_file='bot_RU.md'
+            prompt_file=f'bot_{language.upper()}.md' if language != 'en' else 'bot.md',
+            system_prompt_length=len(system_prompt),
+            system_prompt_preview=system_prompt[:200] + "..." if len(system_prompt) > 200 else system_prompt
         )
 
         try:
@@ -120,12 +121,15 @@ class GPTAnalyzer:
             async def make_api_call():
                 # Check circuit breaker
                 async def api_request():
-                    # Create analysis prompt with extracted features
-                    analysis_prompt = f"""Based on the following detailed facial feature analysis, provide a comprehensive behavioral risk assessment according to your 6-point framework:
+                    # Create language-specific analysis prompt
+                    analysis_prompt = self._create_analysis_prompt(feature_description, language)
 
-{feature_description}
-
-Please analyze these features for potential behavioral red flags, narcissistic traits, manipulation potential, and emotional availability indicators. Provide a risk assessment with specific cautionary advice."""
+                    # Debug: Log the full conversation being sent to GPT-4o
+                    request_logger.info(
+                        "Sending conversation to GPT-4o",
+                        analysis_prompt_length=len(analysis_prompt),
+                        analysis_prompt_preview=analysis_prompt[:300] + "..." if len(analysis_prompt) > 300 else analysis_prompt
+                    )
 
                     return await self.client.chat.completions.create(
                         model=self.model,
@@ -166,13 +170,17 @@ Please analyze these features for potential behavioral red flags, narcissistic t
             # Calculate processing time
             processing_time = time.time() - start_time
 
+            # Validate response length based on language and expected format
+            length_validation = self._validate_response_length(analysis_text, language)
+
             request_logger.info(
                 "GPT-4o text analysis complete",
                 language=language,
                 response_length=len(analysis_text),
                 processing_time_seconds=round(processing_time, 2),
                 tokens_used=response.usage.total_tokens if hasattr(response, 'usage') else None,
-                prompt_language=language
+                prompt_language=language,
+                length_validation=length_validation
             )
 
             # Skip parsing - return raw analysis as-is
@@ -257,8 +265,120 @@ Please analyze these features for potential behavioral red flags, narcissistic t
                 "raw_analysis": None,
                 "structured_data": None,
             }
-    
-    
+
+    def _create_analysis_prompt(self, feature_description: str, language: str) -> str:
+        """
+        Create language-specific analysis prompt to match the system prompt structure.
+
+        Args:
+            feature_description: Extracted facial features description
+            language: Language code ('en', 'ru', 'uk')
+
+        Returns:
+            Analysis prompt string in the appropriate language
+        """
+        if language == 'ru':
+            # Russian prompt for bot_RU.md (suspicion mode)
+            return f"""На основе следующего детального анализа черт лица, проведите всестороннее исследование в режиме повышенной подозрительности:
+
+{feature_description}
+
+Проанализируйте эти черты с позиции профайлера спецслужб и предоставьте подробную оценку согласно структуре:
+
+1. Краткий физиогномический комментарий - какие конкретные черты лица указывают на потенциальные риски
+
+2. Потенциальные риски и опасные наклонности - какие психологические патологии, скрытая агрессия, нарциссические черты, антисоциальные импульсы могут проявляться
+
+3. Тайные мотивы и скрытые черты - что этот человек может тщательно скрывать, какая тень наиболее активна, какие травмы или комплексы прячет
+
+4. На что стоит обратить внимание при взаимодействии - как избежать попадания под влияние, уязвимые точки, характерный стиль управления
+
+Рассматривайте лицо как улику, ищите признаки патологической лжи, эмоциональной холодности, способности к аморальным поступкам. Будьте максимально подозрительными и детальными в анализе."""
+
+        elif language == 'uk':
+            # Ukrainian prompt (similar structure to Russian but in Ukrainian)
+            return f"""На основі наступного детального аналізу рис обличчя, проведіть всебічне дослідження в режимі підвищеної підозрілості:
+
+{feature_description}
+
+Проаналізуйте ці риси з позиції профайлера спецслужб та надайте детальну оцінку згідно структури:
+
+1. Короткий фізіогномічний коментар - які конкретні риси обличчя вказують на потенційні ризики
+
+2. Потенційні ризики та небезпечні схильності - які психологічні патології, прихована агресія, нарцисичні риси, антисоціальні імпульси можуть проявлятися
+
+3. Таємні мотиви та приховані риси - що ця людина може ретельно приховувати, яка тінь найбільш активна, які травми або комплекси ховає
+
+4. На що варто звернути увагу при взаємодії - як уникнути потрапляння під вплив, уразливі точки, характерний стиль управління
+
+Розглядайте обличчя як улику, шукайте ознаки патологічної брехні, емоційної холодності, здатності до аморальних вчинків. Будьте максимально підозрілими та детальними в аналізі."""
+
+        else:
+            # English prompt for bot.md (6-point framework)
+            return f"""Based on the following detailed facial feature analysis, provide a comprehensive behavioral risk assessment according to your 6-point framework:
+
+{feature_description}
+
+Please analyze these features for potential behavioral red flags, narcissistic traits, manipulation potential, and emotional availability indicators. Follow your established framework:
+
+1. Facial Structure & Bone Composition - analyze bone structure, facial symmetry, and developmental patterns
+2. Eyes, Brows & Expression - evaluate gaze patterns, orbital characteristics, and expression authenticity
+3. Nose, Lips & Forehead - assess morphological features and tension patterns
+4. Behavioral Indicators - identify signs of narcissistic, manipulative, or emotionally unavailable traits
+5. Risk Assessment - evaluate potential relationship risks and red flags
+6. Cautionary Advice - provide specific recommendations and safety considerations
+
+Provide a thorough risk assessment with specific cautionary advice based on criminological facial analysis principles."""
+
+    def _validate_response_length(self, analysis_text: str, language: str) -> Dict[str, any]:
+        """
+        Validate that the analysis response meets expected length requirements.
+
+        Args:
+            analysis_text: The analysis response text
+            language: Language code ('en', 'ru', 'uk')
+
+        Returns:
+            Validation result dictionary
+        """
+        response_length = len(analysis_text)
+
+        # Define minimum expected lengths based on format complexity
+        expected_lengths = {
+            'ru': 2000,  # Russian suspicion mode should be very detailed
+            'uk': 2000,  # Ukrainian suspicion mode similar to Russian
+            'en': 1500   # English 6-point framework should be thorough
+        }
+
+        min_length = expected_lengths.get(language, 1500)
+        is_adequate = response_length >= min_length
+        length_ratio = response_length / min_length
+
+        validation_result = {
+            'is_adequate': is_adequate,
+            'actual_length': response_length,
+            'expected_min_length': min_length,
+            'length_ratio': round(length_ratio, 2),
+            'status': 'adequate' if is_adequate else 'too_short',
+            'warning': None
+        }
+
+        if not is_adequate:
+            validation_result['warning'] = f"Analysis response is suspiciously short ({response_length} chars) for {language.upper()} format. Expected minimum: {min_length} chars."
+
+            # Log detailed warning for troubleshooting
+            logger.warning(
+                "Analysis response length validation failed",
+                language=language,
+                actual_length=response_length,
+                expected_min_length=min_length,
+                length_ratio=length_ratio,
+                response_preview=analysis_text[:300] + "..." if len(analysis_text) > 300 else analysis_text
+            )
+
+        return validation_result
+
+
     def _parse_analysis(self, analysis_text: str) -> Dict[str, any]:
         """
         Parse the GPT analysis text into structured data.

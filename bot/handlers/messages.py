@@ -315,16 +315,27 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         saved_analysis = None
         try:
-            # First get or create the user to get their Supabase ID
+            # First get or create the user to get their database ID
             user_data = await supabase_client.get_user(user.id)
             if user_data:
+                # Handle both Supabase (has 'id') and memory client (has 'telegram_id') structures
+                user_db_id = user_data.get('id', user_data.get('telegram_id', user.id))
+
                 analysis_data = {
-                    'user_id': user_data['id'],  # Use Supabase user ID
+                    'user_id': user_db_id,
                     'nickname': analysis_result["structured_data"].get("nickname", "Unknown"),
                     'risk_level': analysis_result["structured_data"].get("risk_level", "MEDIUM"),
                     'analysis_json': analysis_result["structured_data"],
                     'confidence_score': analysis_result["structured_data"].get("confidence_score", 75)
                 }
+
+                request_logger.info(
+                    "Preparing to save analysis",
+                    user_db_id=user_db_id,
+                    has_supabase_id='id' in user_data,
+                    client_type='Supabase' if 'id' in user_data else 'Memory'
+                )
+
                 saved_analysis = await supabase_client.save_analysis(analysis_data)
             else:
                 request_logger.warning("User not found in database, skipping analysis save")
