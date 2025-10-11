@@ -11,7 +11,7 @@ import random
 import string
 
 from bot.config import settings
-from bot.database.supabase_client import supabase_client
+from bot.database.memory_client import memory_client as supabase_client
 
 
 logger = structlog.get_logger()

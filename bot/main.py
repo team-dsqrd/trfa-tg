@@ -46,7 +46,7 @@ from bot.handlers.payments import (
 from bot.handlers.messages import handle_photo, handle_text
 from bot.handlers.callbacks import handle_callback_query
 from bot.handlers.debug import debug_command, test_component_command
-from bot.database.operations import init_database
+# from bot.database.operations import init_database  # Disabled for deployment
 from bot.utils.logging_config import configure_logging
 from bot.monitoring.health_check import health_checker
 from bot.services.sharing import sharing_service
@@ -169,14 +169,15 @@ async def post_init(application: Application) -> None:
         else:
             logger.warning("Continuing in development mode despite failures")
 
-    # Initialize database
-    try:
-        await init_database()
-        logger.info("Database initialized successfully")
-    except Exception as e:
-        logger.error("Database initialization failed", error=str(e))
-        if settings.is_production:
-            raise
+    # Database initialization disabled for deployment without Supabase
+    # try:
+    #     await init_database()
+    #     logger.info("Database initialized successfully")
+    # except Exception as e:
+    #     logger.error("Database initialization failed", error=str(e))
+    #     if settings.is_production:
+    #         raise
+    logger.info("Using in-memory database for deployment")
 
     # Set bot commands menu
     try:

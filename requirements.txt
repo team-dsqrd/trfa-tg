@@ -8,13 +8,11 @@ opencv-python-headless==4.9.0.80  # Use headless version for Heroku compatibilit
 Pillow==10.2.0
 numpy==1.26.3
 
-# Database
-SQLAlchemy==2.0.25
-asyncpg==0.29.0
-alembic==1.13.1
-supabase==2.1.0
-postgrest==0.12.1
-dj-database-url==2.1.0  # For parsing Heroku DATABASE_URL
+# Database (temporarily removed supabase for deployment)
+# SQLAlchemy==2.0.25
+# asyncpg==0.29.0
+# alembic==1.13.1
+# dj-database-url==2.1.0  # For parsing Heroku DATABASE_URL
 
 # Caching and rate limiting
 redis==5.0.1
@@ -23,7 +21,7 @@ hiredis==2.3.2
 # Web server for webhooks
 fastapi==0.109.0
 uvicorn[standard]==0.27.0
-httpx~=0.25.2  # Use python-telegram-bot's required version
+# httpx will be resolved automatically by python-telegram-bot
 gunicorn==21.2.0  # Production WSGI server for Heroku
 
 # Web App server
