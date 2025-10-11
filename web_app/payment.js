@@ -81,20 +81,59 @@ class PaymentManager {
 
     async loadPricing() {
         try {
-            // In a real implementation, this would call your backend API
-            // For now, using default pricing
+            // Get geo-based pricing from backend
+            const response = await fetch('/api/get-pricing', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Telegram-Init-Data': this.tg.initData
+                },
+                body: JSON.stringify({
+                    telegramId: this.userData.telegramId,
+                    languageCode: this.userData.languageCode
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch pricing');
+            }
+
+            const pricingData = await response.json();
+
             this.pricing = {
-                monthly: { price: 9.99, currency: 'USD' },
-                single: { price: 2.99, currency: 'USD' }
+                monthly: {
+                    price: pricingData.monthly_price,
+                    currency: pricingData.currency,
+                    region: pricingData.region_name
+                },
+                single: {
+                    price: pricingData.pay_per_use_price,
+                    currency: pricingData.currency,
+                    region: pricingData.region_name
+                }
             };
 
-            // Update UI with pricing
+            // Update UI with geo-based pricing
             document.getElementById('monthly-price').textContent = this.pricing.monthly.price;
             document.getElementById('single-price').textContent = this.pricing.single.price;
 
+            // Update region display if element exists
+            const regionElement = document.getElementById('pricing-region');
+            if (regionElement) {
+                regionElement.textContent = this.pricing.monthly.region;
+            }
+
         } catch (error) {
             console.error('Failed to load pricing:', error);
-            throw error;
+            // Fallback to default US pricing
+            this.pricing = {
+                monthly: { price: 10.00, currency: 'USD', region: 'Global' },
+                single: { price: 1.00, currency: 'USD', region: 'Global' }
+            };
+
+            // Update UI with fallback pricing
+            document.getElementById('monthly-price').textContent = this.pricing.monthly.price;
+            document.getElementById('single-price').textContent = this.pricing.single.price;
         }
     }
 

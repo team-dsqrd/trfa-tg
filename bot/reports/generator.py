@@ -1,14 +1,93 @@
 """
-Report generator for formatting analysis results for Telegram.
+Report generator for formatting analysis results for Telegram with comprehensive native formatting.
 """
 
-from typing import Dict, Optional
+from typing import Dict, Optional, List
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 import structlog
 import re
 
 
 logger = structlog.get_logger()
+
+
+class TelegramNativeFormatter:
+    """Advanced Telegram native formatting without markdown dependencies."""
+
+    @staticmethod
+    def convert_markdown_to_native(text: str) -> str:
+        """
+        Convert markdown patterns to Telegram-native alternatives.
+
+        Args:
+            text: Text potentially containing markdown
+
+        Returns:
+            Text with native Telegram formatting
+        """
+        # Replace bold markdown **text** with Unicode emphasis
+        text = re.sub(r'\*\*(.*?)\*\*', r'⚡ \1 ⚡', text)
+
+        # Replace italic markdown *text* with Unicode emphasis
+        text = re.sub(r'\*(.*?)\*', r'✨ \1 ✨', text)
+
+        # Replace inline code `text` with monospace alternatives
+        text = re.sub(r'`(.*?)`', r'｢\1｣', text)
+
+        # Replace underlined text __text__ with special emphasis
+        text = re.sub(r'__(.*?)__', r'🔸 \1 🔸', text)
+
+        # Replace strikethrough ~~text~~ with crossed out alternatives
+        text = re.sub(r'~~(.*?)~~', r'❌ \1', text)
+
+        return text
+
+    @staticmethod
+    def create_header(text: str, level: int = 1) -> str:
+        """Create header without markdown."""
+        if level == 1:
+            return f"════ {text.upper()} ════"
+        elif level == 2:
+            return f"━━━ {text.upper()} ━━━"
+        elif level == 3:
+            return f"▫️ {text.upper()}"
+        else:
+            return f"🔸 {text}"
+
+    @staticmethod
+    def create_bold(text: str) -> str:
+        """Create bold-like emphasis without markdown."""
+        return f"⚡ {text.upper()} ⚡"
+
+    @staticmethod
+    def create_emphasis(text: str) -> str:
+        """Create emphasis without italics."""
+        return f"✨ {text} ✨"
+
+    @staticmethod
+    def create_monospace(text: str) -> str:
+        """Create monospace-like text without backticks."""
+        return f"｢{text}｣"
+
+    @staticmethod
+    def create_success_box(text: str) -> str:
+        """Create success message box."""
+        return f"✅ ▌{text}"
+
+    @staticmethod
+    def create_warning_box(text: str) -> str:
+        """Create warning message box."""
+        return f"⚠️ ▌{text}"
+
+    @staticmethod
+    def create_error_box(text: str) -> str:
+        """Create error message box."""
+        return f"❌ ▌{text}"
+
+    @staticmethod
+    def create_info_box(text: str) -> str:
+        """Create info message box."""
+        return f"💡 ▌{text}"
 
 
 class ReportGenerator:
@@ -124,6 +203,10 @@ class ReportGenerator:
             Dictionary with formatted text and keyboard
         """
         try:
+            formatter = TelegramNativeFormatter()
+            # Clean raw analysis from any markdown dependencies
+            clean_analysis = formatter.convert_markdown_to_native(raw_analysis)
+
             # Extract key information
             nickname = structured_data.get("nickname", "Анализируемый")
             risk_level = structured_data.get("risk_level", "MEDIUM")
@@ -131,7 +214,7 @@ class ReportGenerator:
 
             # Format the message with visual structure
             formatted_message = self._create_formatted_report(
-                raw_analysis,
+                clean_analysis,
                 nickname,
                 risk_level,
                 confidence
@@ -176,6 +259,10 @@ class ReportGenerator:
         """
         try:
             messages = []
+            formatter = TelegramNativeFormatter()
+
+            # Clean raw analysis from any markdown dependencies
+            clean_analysis = formatter.convert_markdown_to_native(raw_analysis)
 
             # Extract key information
             nickname = structured_data.get("nickname", "Анализируемый")
@@ -183,8 +270,8 @@ class ReportGenerator:
             confidence = structured_data.get("confidence_score", 75)
             risk_visual = self.risk_visual.get(risk_level, self.risk_visual["UNKNOWN"])
 
-            # Parse sections first
-            sections = self._parse_sections(raw_analysis)
+            # Parse sections first using clean analysis
+            sections = self._parse_sections(clean_analysis)
             total_sections = len(sections)
 
             # Message 1: Header with enhanced profile summary
@@ -932,6 +1019,10 @@ class ReportGenerator:
         risk_level = structured_data.get("risk_level", "MEDIUM")
         confidence = structured_data.get("confidence_score", 75)
         risk_visual = self.risk_visual.get(risk_level, self.risk_visual["UNKNOWN"])
+        formatter = TelegramNativeFormatter()
+
+        # Convert any remaining markdown in raw analysis
+        clean_analysis = formatter.convert_markdown_to_native(raw_analysis[:3500])
 
         message = f"""🔍 {self._to_telegram_native('АНАЛИЗ ЗАВЕРШЕН', 'header')} 🔍
 
@@ -946,7 +1037,7 @@ class ReportGenerator:
 
 {self._create_visual_separator('double')}
 
-{self._enhance_analysis_content(raw_analysis[:3500])}
+{self._enhance_analysis_content(clean_analysis)}
 
 {self._create_visual_separator('double')}
 
@@ -1108,9 +1199,9 @@ class ReportGenerator:
             else:
                 break
 
-        # Always try to include safety reminder
-        if "💡 *Помните:*" not in truncated:
-            truncated += "\n\n💡 *Помните:* доверяйте своей интуиции"
+        # Always try to include safety reminder - native format
+        if "💡 ✨ ПОМНИТЕ ✨" not in truncated:
+            truncated += "\n\n💡 ✨ ПОМНИТЕ ✨ доверяйте своей интуиции"
 
         return truncated.strip()
 

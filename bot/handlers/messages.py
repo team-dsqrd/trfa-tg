@@ -73,13 +73,13 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         country_code = await payment_service.detect_user_country(user.id, user_lang)
         pricing = await payment_service.get_user_pricing(country_code)
 
-        # Create payment message
+        # Create payment message with native formatting
         payment_msg = (
-            "🔒 **Access Required**\n\n"
-            "You've used your free analysis. Choose an option to continue:\n\n"
-            f"💎 **Monthly Unlimited**: ${pricing.monthly_price}/month\n"
-            f"💰 **Single Analysis**: ${pricing.pay_per_use_price}\n\n"
-            "Tap below to proceed with payment:"
+            "🔒 ⚡ ДОСТУП ТРЕБУЕТСЯ ⚡\n\n"
+            "Вы использовали бесплатный анализ. Выберите опцию для продолжения:\n\n"
+            f"💎 ✨ Месячная подписка ✨: ${pricing.monthly_price}/месяц\n"
+            f"💰 ✨ Разовый анализ ✨: ${pricing.pay_per_use_price}\n\n"
+            "Нажмите ниже для оплаты:"
         )
 
         # Translate if needed
@@ -111,7 +111,6 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         await message.reply_text(
             payment_msg,
-            parse_mode='Markdown',
             reply_markup=reply_markup
         )
 
@@ -217,19 +216,19 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 error_message=validation_result.get("message")
             )
 
-            # Add troubleshooting hint based on error
+            # Add troubleshooting hint based on error with native formatting
             if error_code == "no_face":
-                error_message += "\n\n💡 *Tip:* Make sure the face is clearly visible and well-lit."
+                error_message += "\n\n💡 ✨ Совет ✨: Убедитесь, что лицо четко видно и хорошо освещено."
             elif error_code == "multiple_faces":
-                error_message += "\n\n💡 *Tip:* Please crop the photo to show only one person."
+                error_message += "\n\n💡 ✨ Совет ✨: Обрежьте фото, чтобы показать только одного человека."
             elif error_code == "low_quality":
-                error_message += "\n\n💡 *Tip:* Try taking the photo in better lighting or at a higher resolution."
+                error_message += "\n\n💡 ✨ Совет ✨: Попробуйте сделать фото при лучшем освещении или с более высоким разрешением."
 
             # Translate error message if needed
             if user_lang != 'en':
                 error_message = await translator.translate(error_message, user_lang)
 
-            await processing_msg.edit_text(error_message, parse_mode='Markdown')
+            await processing_msg.edit_text(error_message)
             return
         
         # Stage 3: GPT-4o Analysis - FORCE RUSSIAN
@@ -269,26 +268,26 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Provide specific error message based on the type of failure
             if "rate" in str(error_detail).lower():
                 error_msg = (
-                    "⚠️ The AI service is currently busy. Please try again in a few moments.\n\n"
-                    "💡 *Tip:* Peak usage times are 9am-5pm EST. Try during off-peak hours for faster processing."
+                    "⚠️ ▌Сервис ИИ в данный момент занят. Попробуйте еще раз через несколько минут.\n\n"
+                    "💡 ✨ Совет ✨: Пиковые часы 9:00-17:00 по МСК. Попробуйте в нерабочее время для более быстрой обработки."
                 )
             elif "api" in str(error_detail).lower() or "key" in str(error_detail).lower():
                 error_msg = (
-                    "🔧 There's a configuration issue with the AI service.\n\n"
-                    "Please contact support using /feedback to report this issue."
+                    "🔧 ▌Проблема конфигурации сервиса ИИ.\n\n"
+                    "Пожалуйста, свяжитесь с поддержкой через /feedback для сообщения об этой проблеме."
                 )
             elif "timeout" in str(error_detail).lower():
                 error_msg = (
-                    "⏱️ The analysis is taking longer than expected.\n\n"
-                    "Please try again with a smaller or clearer image."
+                    "⏱️ ▌Анализ занимает больше времени, чем ожидалось.\n\n"
+                    "Попробуйте еще раз с изображением меньшего размера или лучшего качества."
                 )
             else:
                 error_msg = (
-                    f"😔 Analysis failed: {error_detail[:100]}\n\n"
-                    "Please try again or use /feedback to contact support."
+                    f"😔 ▌Анализ не удался: {error_detail[:100]}\n\n"
+                    "Попробуйте еще раз или используйте /feedback для связи с поддержкой."
                 )
 
-            await processing_msg.edit_text(error_msg, parse_mode='Markdown')
+            await processing_msg.edit_text(error_msg)
             return
 
         # Stage 4: Generate Report (Russian analysis forced)
@@ -381,13 +380,11 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 if i == len(messages) - 1 and msg.get("keyboard"):
                     await message.reply_text(
                         msg["text"],
-                        parse_mode='Markdown',
                         reply_markup=msg.get("keyboard")
                     )
                 else:
                     await message.reply_text(
-                        msg["text"],
-                        parse_mode='Markdown'
+                        msg["text"]
                     )
 
                 request_logger.info(
@@ -431,13 +428,13 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             exc_info=e
         )
 
-        # Provide helpful error message to user
+        # Provide helpful error message to user with native formatting
         error_msg = (
-            "😔 Sorry, something unexpected happened while processing your photo.\n\n"
-            f"🔍 *Error ID:* `{correlation_id}`\n\n"
-            "Please try again or contact support with /feedback and include the Error ID above."
+            "😔 ▌Извините, произошла неожиданная ошибка при обработке вашего фото.\n\n"
+            f"🔍 ✨ ID ошибки ✨: ｢{correlation_id}｣\n\n"
+            "Попробуйте еще раз или свяжитесь с поддержкой через /feedback, указав ID ошибки выше."
         )
-        await processing_msg.edit_text(error_msg, parse_mode='Markdown')
+        await processing_msg.edit_text(error_msg)
 
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -456,11 +453,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_lang = db_user.get('language', 'ru') if db_user else 'ru'
     messages = MESSAGES.get(user_lang, MESSAGES['ru'])
 
-    # Default response for non-command text
-    await message.reply_text(
-        messages.get("default_text_response", "📸 Please send me a photo to analyze, or use /help to see available commands."),
-        parse_mode='Markdown'
+    # Default response for non-command text with native formatting
+    default_response = messages.get("default_text_response",
+        "📸 ✨ Пожалуйста, отправьте мне фото для анализа ✨\n\n"
+        "🔍 ▌Или используйте /help для просмотра доступных команд"
     )
+    await message.reply_text(default_response)
 
 
 async def handle_feedback_text(update: Update, context: ContextTypes.DEFAULT_TYPE, feedback: str):
@@ -486,8 +484,9 @@ async def handle_feedback_text(update: Update, context: ContextTypes.DEFAULT_TYP
     user_lang = db_user.get('language', 'ru') if db_user else 'ru'
     messages = MESSAGES.get(user_lang, MESSAGES['ru'])
 
-    # Thank the user
-    await update.message.reply_text(
-        messages.get("feedback_received", "✅ Thank you for your feedback! We appreciate you taking the time to help us improve."),
-        parse_mode='Markdown'
+    # Thank the user with native formatting
+    feedback_response = messages.get("feedback_received",
+        "✅ ▌Спасибо за ваш отзыв!\n\n"
+        "🙏 ✨ Мы ценим, что вы нашли время помочь нам стать лучше ✨"
     )
+    await update.message.reply_text(feedback_response)
